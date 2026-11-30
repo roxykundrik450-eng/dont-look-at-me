@@ -1,6 +1,6 @@
 # 《别看我》 — Don't Look At Me
 
-一款基于 `docs/`（v0.4 设计文档）构建的 10–15 分钟 2.5D 高俯角空间潜行与控光短片网页游戏，采用 **Three.js (WebGL) + TypeScript + Vite** 与纯程序化 **Web Audio** 实时物理声景合成。
+一款基于 `docs/`（v0.4 设计文档）构建的 10–15 分钟**低机位电影级 3D** 空间潜行与控光短片网页游戏，采用 **Three.js (WebGL) + 自定义 GLSL 体积光/着色器 + TypeScript + Vite** 与纯程序化 **Web Audio（毛毡钢琴 + 房间混响 + 物理建模声景）**实时合成。
 
 ## 快速运行
 

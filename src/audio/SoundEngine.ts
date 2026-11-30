@@ -33,6 +33,8 @@ export class SoundEngine {
   private humOsc2: OscillatorNode | null = null;
   private humFilter: BiquadFilterNode | null = null;
   private humGain: GainNode | null = null;
+  private epilogueBreezeSource: AudioBufferSourceNode | null = null;
+  private epilogueBreezeGain: GainNode | null = null;
 
   private noiseBuffer: AudioBuffer | null = null;
   private pinkNoiseBuffer: AudioBuffer | null = null;
@@ -257,6 +259,7 @@ export class SoundEngine {
 
   public cutToAbsoluteSilence(): void {
     this.setAmbient('silence');
+    this.stopEpilogueBreeze(0.02);
     if (!this.ctx || !this.humGain || !this.worldLowpass) return;
     const now = this.ctx.currentTime;
     this.humGain.gain.cancelScheduledValues(now);
@@ -287,9 +290,12 @@ export class SoundEngine {
     }
     const now = this.ctx.currentTime;
 
-    // 1. Stealth 0.08s exponential ramp lowpass (underwater muffled feel)
+    // 1. Stealth 0.08s exponential ramp lowpass (underwater muffled feel + soft hoodie cloth rustle)
     if (params.stealthed !== this.isStealthed) {
       this.isStealthed = params.stealthed;
+      if (params.stealthed) {
+        this.playStealthClothRustle();
+      }
       const targetHz = params.stealthed
         ? this.config.STEALTH_LOWPASS_HZ
         : this.config.NORMAL_LOWPASS_HZ;
@@ -923,5 +929,152 @@ export class SoundEngine {
     g.connect(this.roomConvolver);
     osc.start(now);
     osc.stop(now + 0.2);
+  }
+
+  /**
+   * Ultra-subtle hoodie / jacket cloth rustle when bowing head into stealth cocoon.
+   */
+  private playStealthClothRustle(): void {
+    if (!this.ctx || !this.pinkNoiseBuffer || !this.masterGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.pinkNoiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(920, now);
+    bp.frequency.exponentialRampToValueAtTime(480, now + 0.085);
+    bp.Q.value = 1.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.045, now + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.masterGain);
+    src.start(now, Math.random() * 1.8, 0.1);
+  }
+
+  /**
+   * Intimate, heavily dampened procedural Felt Piano voice (Nils Frahm / Ryuichi Sakamoto aesthetic):
+   * Used sparingly as solitary single notes or open fifths at key emotional breaths—never melodramatic.
+   */
+  public playFeltPianoNote(midi: number, amp = 0.13, decaySec = 2.8, delaySec = 0): void {
+    if (!this.ctx || !this.noiseBuffer || !this.dryFinaleBus || !this.roomConvolver) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime + delaySec;
+    const freq = 440 * Math.pow(2, (midi - 69) / 12);
+
+    // Warm low-pass felt hammer filter
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(Math.min(2600, freq * 3.8), t0);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(380, freq * 1.4), t0 + decaySec * 0.65);
+    lp.Q.value = 0.55;
+
+    const noteBus = ctx.createGain();
+    noteBus.gain.setValueAtTime(0.0001, t0);
+    noteBus.gain.linearRampToValueAtTime(amp, t0 + 0.022);
+    noteBus.gain.exponentialRampToValueAtTime(amp * 0.36, t0 + decaySec * 0.35);
+    noteBus.gain.exponentialRampToValueAtTime(0.0001, t0 + decaySec);
+
+    lp.connect(noteBus);
+    noteBus.connect(this.dryFinaleBus);
+    noteBus.connect(this.roomConvolver);
+
+    // Three warm piano string partials (slightly detuned chorus for authentic upright piano intimacy)
+    const partials: Array<[number, number, number]> = [
+      [1.0, 0.68, 0],
+      [1.0012, 0.34, 0],
+      [2.001, 0.2, 0],
+      [3.004, 0.06, 0],
+    ];
+    for (const [ratio, gain, _] of partials) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = ratio < 1.5 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq * ratio, t0);
+      g.gain.value = gain;
+      osc.connect(g);
+      g.connect(lp);
+      osc.start(t0);
+      osc.stop(t0 + decaySec + 0.06);
+    }
+
+    // Soft muffled felt hammer thud (8ms micro-transient)
+    const thud = ctx.createBufferSource();
+    thud.buffer = this.noiseBuffer;
+    const thudLp = ctx.createBiquadFilter();
+    thudLp.type = 'lowpass';
+    thudLp.frequency.value = 420;
+    const thudG = ctx.createGain();
+    thudG.gain.setValueAtTime(amp * 0.25, t0);
+    thudG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
+    thud.connect(thudLp);
+    thudLp.connect(thudG);
+    thudG.connect(this.dryFinaleBus);
+    thud.start(t0, Math.random() * 1.2, 0.035);
+  }
+
+  public playFeltPianoInterval(midis: number[], amp = 0.11, spacingSec = 0.32, decaySec = 3.2): void {
+    midis.forEach((m, i) => {
+      this.playFeltPianoNote(m, amp, decaySec, i * spacingSec);
+    });
+  }
+
+  /**
+   * Soft evening twilight corridor air after the Monumental Door swings open.
+   * Stops dead-silent on the exact frame of the spontaneous epilogue 'ka' cut (D-013).
+   */
+  public startEpilogueBreeze(): void {
+    if (!this.ctx || !this.pinkNoiseBuffer || !this.dryFinaleBus) return;
+    this.stopEpilogueBreeze(0.02);
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.pinkNoiseBuffer;
+    src.loop = true;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 390;
+    bp.Q.value = 0.75;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.048, now + 1.4);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.dryFinaleBus);
+    src.start(now);
+
+    this.epilogueBreezeSource = src;
+    this.epilogueBreezeGain = g;
+
+    // Solitary hushed open-fifth felt piano breath welcoming the open corridor
+    this.playFeltPianoInterval([57, 64], 0.085, 0.55, 4.2);
+  }
+
+  public stopEpilogueBreeze(fadeSec = 0.015): void {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.epilogueBreezeGain) {
+      this.epilogueBreezeGain.gain.cancelScheduledValues(now);
+      this.epilogueBreezeGain.gain.setTargetAtTime(0.0001, now, fadeSec);
+      this.epilogueBreezeGain = null;
+    }
+    if (this.epilogueBreezeSource) {
+      const old = this.epilogueBreezeSource;
+      this.epilogueBreezeSource = null;
+      setTimeout(() => {
+        try {
+          old.stop();
+        } catch {
+          // already stopped
+        }
+      }, Math.max(40, fadeSec * 4000));
+    }
   }
 }

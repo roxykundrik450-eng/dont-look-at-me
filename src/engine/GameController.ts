@@ -193,7 +193,7 @@ export class GameController {
         this.started = true;
         this.loadAct('act2', 0.78);
         this.player.pos = { x: 0, y: -185 };
-        this.renderer.snapCamera({ x: -75, y: -155 }, 0.55, { y: 10.6, z: 5.8 });
+        this.renderer.snapCamera({ x: -85, y: -155 }, 1.15, { y: 3.6, z: 7.2 });
         this.activateAct2Stage();
         this.player.sputterPhase = 'rising';
         this.player.sputterTimer = 0.35;
@@ -212,12 +212,12 @@ export class GameController {
         this.ui.setArenaClock(null);
         this.ui.setPauseButtonVisible(false);
         this.ui.clearActWhisper();
-        this.renderer.snapCamera({ x: 0, y: -254 }, 1.55, { y: 2.2, z: 6.2 });
+        this.renderer.snapCamera({ x: 0, y: -254 }, 2.05, { y: -0.25, z: 6.4 });
       },
       setPlayerPos: (x: number, y: number) => {
         this.player.pos.x = x;
         this.player.pos.y = y;
-        this.renderer.snapCamera(this.player.pos, 0.55);
+        this.renderer.snapCamera(this.player.pos, 1.15);
       },
       togglePause: () => this.togglePause(),
     };
@@ -291,7 +291,7 @@ export class GameController {
       this.act3.coldRoomTimer = 0;
       this.loadAct('act3_cold', 0.78);
       this.ui.clearActWhisper();
-      this.renderer.snapCamera({ x: 0, y: 40 }, 0.55, { y: 9.0, z: 5.6 });
+      this.renderer.snapCamera({ x: 0, y: 72 }, 0.9, { y: 5.0, z: 6.4 });
       return;
     }
 
@@ -305,7 +305,7 @@ export class GameController {
       this.ui.setArenaClock(null);
       this.ui.setPauseButtonVisible(false);
       this.ui.clearActWhisper();
-      this.renderer.snapCamera({ x: 0, y: -254 }, 1.55, { y: 2.2, z: 6.2 });
+      this.renderer.snapCamera({ x: 0, y: -254 }, 2.05, { y: -0.25, z: 6.4 });
       return;
     }
 
@@ -316,14 +316,15 @@ export class GameController {
       this.act4.revealedCrackIndices = this.act4.revealSchedule.map((s) => s.index);
       this.act4.doorOpenProgress = 1;
       this.act4.phase = 'epilogue_corridor';
-      this.player.pos = { x: 0, y: -410 };
+      this.player.pos = { x: 0, y: -495 };
       this.player.stealthDisabled = false;
       this.epilogueGraceTimer = 0.8;
       this.ui.setArenaClock(null);
       this.ui.setPauseButtonVisible(false);
       this.ui.clearActWhisper();
-      this.renderer.snapCamera({ x: 0, y: -610 }, 0.85, { y: 7.4, z: 7.2 });
+      this.renderer.snapCamera({ x: 0, y: -690 }, 1.25, { y: 1.1, z: 6.8 });
       this.sound.setAmbient('empty_room');
+      this.sound.startEpilogueBreeze();
       return;
     }
 
@@ -373,7 +374,17 @@ export class GameController {
     }
 
     this.renderer.loadLevel(this.level, this.player.pos);
+    this.sound.stopEpilogueBreeze(0.04);
     this.sound.setAmbient(this.level.ambientKind);
+
+    // Restrained single-note felt piano breaths at pivotal atmosphere shifts (never melodramatic)
+    if (actId === 'act1a') {
+      this.sound.playFeltPianoNote(62, 0.09, 3.2, 0.25); // D4 quiet afternoon room
+    } else if (actId === 'act3_cold') {
+      this.sound.playFeltPianoNote(57, 0.085, 3.4, 0.15); // A3 solitary hollow cold note
+    } else if (actId === 'act4a') {
+      this.sound.playFeltPianoInterval([55, 62], 0.08, 0.45, 3.6); // G3 -> D4 blue-hour dusk
+    }
 
     this.ui.clearBubbles();
     this.ui.hideIntertitle();
@@ -547,6 +558,7 @@ export class GameController {
       const spontaneousLight = this.epilogueGraceTimer > 0.65 && input.lightJustPressed;
       if (spontaneousLight) {
         this.player.burstFlash = 0.55; // weak trembling ember (honest!)
+        this.sound.cutToAbsoluteSilence();
         this.sound.playCrackSeed('epilogue');
         this.renderer.triggerHapticCornerPulse(0.7);
       }
@@ -775,6 +787,7 @@ export class GameController {
         node.completed = true;
         this.hitstopTimer = this.config.LIGHT_BURST_HITSTOP;
         this.sound.playBreakthroughChime(2);
+        this.sound.playFeltPianoInterval([62, 69], 0.085, 0.24, 3.0);
         const exit = this.level.nodes.find((n) => n.kind === 'act_exit_door');
         if (exit) exit.active = true;
         return;
@@ -798,6 +811,7 @@ export class GameController {
         this.player.stealthDisabled = false;
         this.hitstopTimer = this.config.LIGHT_BURST_HITSTOP;
         this.sound.playBreakthroughChime(5);
+        this.sound.playFeltPianoInterval([64, 71], 0.08, 0.28, 3.2);
         this.commitCrackAndBuriedAudio('act1_call', 'success');
         const teacher = this.level.npcs.find((n) => n.id === 'a1b_teacher');
         if (teacher) {
@@ -1175,6 +1189,7 @@ export class GameController {
       if (fEvents.playerControlRestored) {
         this.player.stealthDisabled = false;
         this.sound.setAmbient('empty_room');
+        this.sound.startEpilogueBreeze();
       }
 
       if (this.act4.phase === 'stopped_outside') {
@@ -1204,41 +1219,48 @@ export class GameController {
   private renderCurrentFrame(dt: number): void {
     const occluders = this.getGazeOccluders();
 
-    // Cinematic camera focus overrides (Act 2 TA glance / Act 3 opening sightline / Finale door close-up / Epilogue view)
+    // Cinematic 3D camera focus overrides (Act 2 TA glance / Act 3 opening sightline / Cold Room / Finale Door / Epilogue)
     let focusOverride: Vec2 | null = null;
     let targetYOverride: number | undefined;
     let zoomOverride: { y: number; z: number } | null = null;
 
     if (this.level.actId === 'act2' && this.act2ApplauseTimer > 0.55) {
-      // Uncontrollable glance toward TA calmly looking at phone across the room (D-008)
+      // Uncontrollable glance toward TA calmly looking at phone by the evening window (D-008)
       const ta = this.level.npcs.find((n) => n.kind === 'ta');
       if (ta) {
         focusOverride = {
-          x: this.player.pos.x * 0.25 + ta.pos.x * 0.75,
-          y: this.player.pos.y * 0.25 + ta.pos.y * 0.75,
+          x: this.player.pos.x * 0.22 + ta.pos.x * 0.78,
+          y: this.player.pos.y * 0.22 + ta.pos.y * 0.78,
         };
+        targetYOverride = 1.25;
+        zoomOverride = { y: 2.8, z: 5.8 };
       }
     } else if (this.level.actId === 'act3' && this.act3OpeningPanTimer > 0.35) {
       // Opening transparent sightline to narrowing East Opportunity Door (D-012)
-      focusOverride = { x: 265, y: 0 };
+      focusOverride = { x: 255, y: 0 };
+      targetYOverride = 1.15;
+      zoomOverride = { y: 3.6, z: 6.8 };
     } else if (this.level.actId === 'act3_cold') {
-      focusOverride = { x: 0, y: 40 };
-      zoomOverride = { y: 9.0, z: 5.6 };
+      // Elevated 3/4 view clearing the 2.25m south wall to frame BOTH the stark cold table AND Roommate outside the closing doorway slit!
+      focusOverride = { x: 0, y: 72 };
+      targetYOverride = 0.9;
+      zoomOverride = { y: 5.0, z: 6.4 };
     } else if (this.level.actId === 'act4b') {
       if (this.act4.phase === 'revealing_cracks') {
-        // Dramatic full-height close-up framing the entire 3.15m Monumental Door + all glowing cracks!
+        // Monumental low-angle upward hero shot framing the full 3.85m aged-oak door + 9 kintsugi cracks + small protagonist below!
         focusOverride = { x: 0, y: -254 };
-        targetYOverride = 1.55;
-        zoomOverride = { y: 2.2, z: 6.2 };
+        targetYOverride = 2.05;
+        zoomOverride = { y: -0.25, z: 6.4 };
       } else if (this.act4.phase === 'opening_door') {
         focusOverride = { x: 0, y: -254 };
-        targetYOverride = 1.15;
-        zoomOverride = { y: 4.8, z: 6.0 };
+        targetYOverride = 1.55;
+        zoomOverride = { y: 1.6, z: 6.2 };
       } else if (this.act4.phase === 'epilogue_corridor') {
-        // Serene wide gaze down the extended corridor toward the next larger dark door & solitary red beam
-        focusOverride = { x: this.player.pos.x * 0.35, y: Math.min(-590, this.player.pos.y - 200) };
-        targetYOverride = 0.85;
-        zoomOverride = { y: 7.4, z: 7.2 };
+        // Serene inside-corridor low-angle gaze down the twilight windows toward the 4.15m next door & lone red beam!
+        const focusY = Math.min(-690, this.player.pos.y - 195);
+        focusOverride = { x: this.player.pos.x * 0.35, y: focusY };
+        targetYOverride = 1.25;
+        zoomOverride = { y: 1.1, z: 6.8 };
       }
     }
 
@@ -1279,7 +1301,7 @@ export class GameController {
         if (!npc.hidden && npc.bubbleText && (npc.bubbleTimer ?? 0) > 0) {
           // Only show nearby ambient bubbles so screen stays whisper-clean
           if (dist(this.player.pos, npc.pos) <= 440 || this.act1CallActive || this.act2StageActive || this.act2ApplauseTimer > 0) {
-            const proj = this.renderer.projectWorldToScreen(npc.pos, 1.72);
+            const proj = this.renderer.projectWorldToScreen(npc.pos, 1.98);
             bubbles.push({
               id: `npc_${npc.id}`,
               text: npc.bubbleText,
@@ -1295,7 +1317,7 @@ export class GameController {
       // Subtle safe tutorial whisper only in Act 1A lamp & Act 1B corridor start
       for (const node of this.level.nodes) {
         if (node.active && !node.completed && node.label && dist(this.player.pos, node.pos) <= 185) {
-          const proj = this.renderer.projectWorldToScreen(node.pos, 1.05);
+          const proj = this.renderer.projectWorldToScreen(node.pos, 1.15);
           bubbles.push({
             id: `node_${node.id}`,
             text: node.label,
@@ -1308,7 +1330,7 @@ export class GameController {
       }
 
       if (this.level.actId === 'act1b' && this.player.pos.y > 200 && !this.player.stealthed) {
-        const proj = this.renderer.projectWorldToScreen(this.player.pos, 1.72);
+        const proj = this.renderer.projectWorldToScreen(this.player.pos, 1.98);
         bubbles.push({
           id: 'act1b_stealth_hint',
           text: '按住 J / 右键 隐身',
@@ -1320,7 +1342,7 @@ export class GameController {
       }
 
       for (const tb of this.transientBubbles) {
-        const proj = this.renderer.projectWorldToScreen(tb.pos, 1.6);
+        const proj = this.renderer.projectWorldToScreen(tb.pos, 1.85);
         bubbles.push({
           id: tb.id,
           text: tb.text,

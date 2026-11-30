@@ -171,8 +171,13 @@ async function run() {
     await page.screenshot({ path: path.join(SHOT_DIR, '09_epilogue_corridor.png') });
 
     // Verify spontaneous Light in Epilogue triggers instant crisp 'ka' cut to credits
+    await page.waitForTimeout(350); // ensure epilogueGraceTimer > 0.65s even under software SwiftShader
     await page.keyboard.press('Space');
-    await page.waitForTimeout(350);
+    await page.waitForFunction(
+      () => window.__GAME_TEST__.getState().act4Phase === 'credits',
+      null,
+      { timeout: 4000 }
+    );
     const epState = await page.evaluate(() => window.__GAME_TEST__.getState());
     if (epState.act4Phase !== 'credits') {
       throw new Error(`Expected spontaneous epilogue light to enter credits, got phase=${epState.act4Phase}`);

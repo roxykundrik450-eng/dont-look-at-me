@@ -226,7 +226,7 @@ export function buildLevel(
           { x: -210, y: -90, w: 280, h: 95, angle: 0.16 },
           { x: -210, y: 70, w: 280, h: 95, angle: 0.16 },
         ],
-        cameraOffset: { y: 10.2, z: 5.4 },
+        cameraOffset: { y: 3.35, z: 6.6 },
       };
     }
 
@@ -235,9 +235,9 @@ export function buildLevel(
       const bounds: Rect = { x: -490, y: -380, w: 980, h: 720 };
       const props: ArchProp[] = [
         ...makeBoundsWalls(bounds, 'a1b', 2.8),
-        // Corridor-to-lecture divider wall with wide middle passage
-        { id: 'a1b_div_l', kind: 'wall', rect: { x: -490, y: -20, w: 340, h: 26 }, height: 2.5, blocksMovement: true, blocksGaze: true },
-        { id: 'a1b_div_r', kind: 'wall', rect: { x: 150, y: -20, w: 340, h: 26 }, height: 2.5, blocksMovement: true, blocksGaze: true },
+        // Corridor-to-lecture waist-high divider wall with wide middle passage (blocks gaze, preserves low-angle 3D sightline!)
+        { id: 'a1b_div_l', kind: 'wall', rect: { x: -490, y: -20, w: 340, h: 26 }, height: 1.45, blocksMovement: true, blocksGaze: true },
+        { id: 'a1b_div_r', kind: 'wall', rect: { x: 150, y: -20, w: 340, h: 26 }, height: 1.45, blocksMovement: true, blocksGaze: true },
         // Architectural pillars in corridor (real gaze cover!)
         { id: 'a1b_pil_1', kind: 'pillar', rect: { x: -165, y: 145, w: 54, h: 54 }, height: 2.6, blocksMovement: true, blocksGaze: true },
         { id: 'a1b_pil_2', kind: 'pillar', rect: { x: 135, y: 145, w: 54, h: 54 }, height: 2.6, blocksMovement: true, blocksGaze: true },
@@ -426,7 +426,7 @@ export function buildLevel(
           { x: -330, y: -165, w: 320, h: 110, angle: 0.14 },
           { x: -330, y: 195, w: 320, h: 110, angle: 0.14 },
         ],
-        cameraOffset: { y: 11.4, z: 6.1 },
+        cameraOffset: { y: 4.1, z: 7.0 },
       };
     }
 
@@ -603,7 +603,7 @@ export function buildLevel(
         windowShafts: [
           { x: -340, y: -145, w: 220, h: 120, angle: 0.1 },
         ],
-        cameraOffset: { y: 11.2, z: 6.0 },
+        cameraOffset: { y: 4.0, z: 7.0 },
       };
     }
 
@@ -615,7 +615,7 @@ export function buildLevel(
         ...makeBoundsWalls(bounds, 'a3', 2.8),
         // Physical choke-point pillars at x = +10 (impossible to bypass Roommate without choosing Help or Reject!)
         { id: 'a3_choke_top', kind: 'wall', rect: { x: -16, y: -210, w: 46, h: 156 }, height: 2.5, blocksMovement: true, blocksGaze: true },
-        { id: 'a3_choke_bot', kind: 'wall', rect: { x: -16, y: 54, w: 46, h: 156 }, height: 1.5, blocksMovement: true, blocksGaze: true },
+        { id: 'a3_choke_bot', kind: 'wall', rect: { x: -16, y: 54, w: 46, h: 156 }, height: 1.05, blocksMovement: true, blocksGaze: true },
         // Small cover alcoves along right sprint lane toward Opportunity Door
         { id: 'a3_cov_1', kind: 'pillar', rect: { x: 205, y: -105, w: 44, h: 44 }, height: 2.5, blocksMovement: true, blocksGaze: true },
         { id: 'a3_cov_2', kind: 'pillar', rect: { x: 355, y: 65, w: 44, h: 44 }, height: 2.5, blocksMovement: true, blocksGaze: true },
@@ -755,7 +755,7 @@ export function buildLevel(
           { x: -240, y: 0, w: 120, h: 360, angle: 0.08 },
           { x: 260, y: 0, w: 120, h: 360, angle: 0.08 },
         ],
-        cameraOffset: { y: 10.8, z: 5.8 },
+        cameraOffset: { y: 3.9, z: 7.0 },
         dynamicDoor: {
           kind: 'narrowing_opportunity',
           x: 558,
@@ -770,7 +770,7 @@ export function buildLevel(
       // Act 3 Cold Room (D-017): 4-second sterile cold-white interior after rejecting roommate & entering door
       const bounds: Rect = { x: -320, y: -230, w: 640, h: 460 };
       const props: ArchProp[] = [
-        ...makeBoundsWalls(bounds, 'a3c', 2.4, undefined, { x: 0, w: 108 }),
+        ...makeBoundsWalls(bounds, 'a3c', 2.25, undefined, { x: 0, w: 112 }),
         // Long stark cold-white conference / interview table
         {
           id: 'a3c_table',
@@ -813,13 +813,13 @@ export function buildLevel(
         {
           id: 'a3c_roommate_outside',
           kind: 'roommate',
-          pos: { x: -18, y: 275 },
-          homePos: { x: -18, y: 275 },
-          facing: Math.PI * 0.88,
+          pos: { x: -10, y: 278 },
+          homePos: { x: -10, y: 278 },
+          facing: Math.PI * 0.85,
           cone: null,
           walkingAway: true,
-          walkTarget: { x: -240, y: 310 },
-          walkSpeed: 68,
+          walkTarget: { x: -240, y: 315 },
+          walkSpeed: 64,
         },
       ];
 
@@ -837,12 +837,12 @@ export function buildLevel(
         nodes: [],
         guides: [],
         windowShafts: [],
-        cameraOffset: { y: 9.8, z: 5.0 },
+        cameraOffset: { y: 5.0, z: 6.4 },
         dynamicDoor: {
           kind: 'cold_closing',
           x: 0,
           y: 230,
-          width: 100,
+          width: 104,
           orientation: 'horizontal',
         },
       };
@@ -960,7 +960,7 @@ export function buildLevel(
           { x: -160, y: -120, w: 300, h: 110, angle: 0.12 },
           { x: -160, y: -310, w: 300, h: 110, angle: 0.12 },
         ],
-        cameraOffset: { y: 11.2, z: 6.0 },
+        cameraOffset: { y: 3.6, z: 6.6 },
       };
     }
 
@@ -972,9 +972,9 @@ export function buildLevel(
       const props: ArchProp[] = [
         // Outer south wall
         { id: 'a4b_south', kind: 'wall', rect: { x: -488, y: 320, w: 976, h: 28 }, height: 2.9, blocksMovement: true, blocksGaze: true },
-        // Arena west/east walls (y: -240 .. 320)
-        { id: 'a4b_west', kind: 'window_wall', rect: { x: -488, y: -240, w: 28, h: 560 }, height: 2.9, blocksMovement: true, blocksGaze: true },
-        { id: 'a4b_east', kind: 'wall', rect: { x: 460, y: -240, w: 28, h: 560 }, height: 2.9, blocksMovement: true, blocksGaze: true },
+        // Arena west/east walls (y: -268 .. 320 — flush with monumental door divider!)
+        { id: 'a4b_west', kind: 'window_wall', rect: { x: -488, y: -268, w: 28, h: 588 }, height: 2.9, blocksMovement: true, blocksGaze: true },
+        { id: 'a4b_east', kind: 'wall', rect: { x: 460, y: -268, w: 28, h: 588 }, height: 2.9, blocksMovement: true, blocksGaze: true },
         // Monumental Final Door Divider Wall at y = -240 (door opening x: [-70, +70])
         { id: 'a4b_door_wall_l', kind: 'wall', rect: { x: -488, y: -268, w: 418, h: 28 }, height: 3.2, blocksMovement: true, blocksGaze: true },
         { id: 'a4b_door_wall_r', kind: 'wall', rect: { x: 70, y: -268, w: 418, h: 28 }, height: 3.2, blocksMovement: true, blocksGaze: true },
@@ -1112,7 +1112,7 @@ export function buildLevel(
           { x: -70, y: -475, w: 250, h: 125, angle: 0.1 },
           { x: -70, y: -690, w: 250, h: 125, angle: 0.1 },
         ],
-        cameraOffset: { y: 11.4, z: 6.2 },
+        cameraOffset: { y: 4.1, z: 7.2 },
         dynamicDoor: {
           kind: 'finale_monument',
           x: 0,

@@ -3,152 +3,333 @@ import type { NPCKind } from '../core/types';
 import { createWarmRippleMaterial } from './Shaders';
 
 /**
- * Minimalist sculpted faceless architectural character silhouette rig.
- * Expresses emotion strictly through posture, head tilt, shoulder tuck, tremor, and chest glow —
- * never cartoonish faces (GDD: 无名、不露正脸).
+ * Articulated Stylized-Realistic 3D University Student Character Rig.
+ * Replaces abstract chess-pawn cylinders with expressive human proportions:
+ * - Articulated legs with smooth walk stride
+ * - Autumn hoodie/jacket torso with collar, backpack/tote silhouette, and breathing
+ * - Articulated arms that swing naturally, hug cardboard parcels, cradle chest light, or hold a glowing phone
+ * - Sculpted head & stylized dark hair crown (anonymous/faceless per GDD, deeply human body language!)
  */
 export class CharacterRig {
   public readonly group = new THREE.Group();
   private readonly bodyGroup = new THREE.Group();
-  private readonly headMesh: THREE.Mesh;
-  private readonly torsoMesh: THREE.Mesh;
-  private readonly shouldersMesh: THREE.Mesh;
-  private readonly coatMat: THREE.MeshStandardMaterial;
-  private readonly headMat: THREE.MeshStandardMaterial;
+  private readonly upperBody = new THREE.Group();
+  private readonly headGroup = new THREE.Group();
+  private readonly leftLegPivot = new THREE.Group();
+  private readonly rightLegPivot = new THREE.Group();
+  private readonly leftArmPivot = new THREE.Group();
+  private readonly rightArmPivot = new THREE.Group();
+
+  private readonly fadeMaterials: THREE.MeshStandardMaterial[] = [];
   private readonly chestOrb: THREE.Mesh | null = null;
   private readonly chestMat: THREE.MeshStandardMaterial | null = null;
   private readonly chestLight: THREE.PointLight | null = null;
   private readonly ripplePlane: THREE.Mesh | null = null;
   private readonly rippleMat: THREE.ShaderMaterial | null = null;
-  private readonly phoneMesh: THREE.Mesh | null = null;
-  private readonly carriedBoxMesh: THREE.Mesh | null = null;
+  private readonly carriedBoxGroup: THREE.Group | null = null;
 
   private walkCycle = 0;
 
-  constructor(kind: 'player' | NPCKind, options: { holdingPhone?: boolean; cuppingLight?: boolean } = {}) {
+  constructor(
+    kind: 'player' | NPCKind,
+    options: { holdingPhone?: boolean; cuppingLight?: boolean } = {}
+  ) {
     this.group.add(this.bodyGroup);
 
-    const palette: Record<'player' | NPCKind, { coat: number; head: number; height: number }> = {
-      player: { coat: 0x2c2f36, head: 0x454952, height: 1.0 },
-      ta: { coat: 0x5c626e, head: 0x7e8592, height: 1.02 },
-      roommate: { coat: 0x3b4049, head: 0x565c66, height: 0.96 },
-      captain: { coat: 0x25282f, head: 0x444954, height: 1.08 },
-      teacher: { coat: 0x202228, head: 0x3c4049, height: 1.07 },
-      crowd: { coat: 0x32353d, head: 0x4b4f58, height: 0.98 },
+    const palette: Record<
+      'player' | NPCKind,
+      {
+        coat: number;
+        pants: number;
+        hair: number;
+        skin: number;
+        accent: number;
+        height: number;
+        hasBackpack?: boolean;
+        hasTote?: boolean;
+      }
+    > = {
+      player: {
+        coat: 0x4e5b73, // muted slate-indigo university hoodie
+        pants: 0x2b303d,
+        hair: 0x1e1d24,
+        skin: 0xe2c2a6,
+        accent: 0x767c8a, // soft heather hood/backpack trim
+        height: 1.0,
+        hasBackpack: true,
+      },
+      ta: {
+        coat: 0xc9beae, // warm cream-oatmeal autumn trench coat
+        pants: 0x393d49,
+        hair: 0x231e1f,
+        skin: 0xe6c8ae,
+        accent: 0x8f8273,
+        height: 1.01,
+        hasTote: true,
+      },
+      roommate: {
+        coat: 0x526582, // soft dusty-denim hoodie
+        pants: 0x2e3442,
+        hair: 0x1f2026,
+        skin: 0xdebc9f,
+        accent: 0x3d4c63,
+        height: 0.96,
+      },
+      captain: {
+        coat: 0x4c5950, // structured muted olive-sage autumn jacket
+        pants: 0x282c34,
+        hair: 0x1b1c22,
+        skin: 0xdab89b,
+        accent: 0x67756a,
+        height: 1.07,
+      },
+      teacher: {
+        coat: 0x5e554e, // warm charcoal-tweed blazer
+        pants: 0x2d2c32,
+        hair: 0x38363a,
+        skin: 0xdfc0a5,
+        accent: 0x82766b,
+        height: 1.06,
+      },
+      crowd: {
+        coat: [0x6e605b, 0x556275, 0x706a5c, 0x56665f][Math.floor(Math.random() * 4)],
+        pants: 0x2c303a,
+        hair: 0x201f24,
+        skin: 0xdfbe9f,
+        accent: 0x454a54,
+        height: 0.97 + (Math.random() - 0.5) * 0.05,
+      },
     };
 
     const spec = palette[kind];
-    this.coatMat = new THREE.MeshStandardMaterial({
-      color: spec.coat,
-      roughness: 0.82,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 1.0,
-    });
-    this.headMat = new THREE.MeshStandardMaterial({
-      color: spec.head,
-      roughness: 0.72,
-      metalness: 0.04,
-      transparent: true,
-      opacity: 1.0,
-    });
+    const h = spec.height;
 
-    // Sculpted long coat silhouette (tapered cylinder)
-    const torsoGeo = new THREE.CylinderGeometry(0.18, 0.27, 0.95 * spec.height, 14);
-    this.torsoMesh = new THREE.Mesh(torsoGeo, this.coatMat);
-    this.torsoMesh.position.y = 0.5 * spec.height;
-    this.torsoMesh.castShadow = true;
-    this.torsoMesh.receiveShadow = true;
-    this.bodyGroup.add(this.torsoMesh);
+    const makeMat = (color: number, roughness = 0.82) => {
+      const m = new THREE.MeshStandardMaterial({
+        color,
+        roughness,
+        metalness: 0.04,
+        transparent: true,
+        opacity: 1.0,
+      });
+      this.fadeMaterials.push(m);
+      return m;
+    };
 
-    // Expressive shoulders capsule (reads clearly from 2.5D high-overhead camera!)
-    const shoulderGeo = new THREE.CapsuleGeometry(0.11, 0.28, 6, 10);
+    const coatMat = makeMat(spec.coat, 0.84);
+    const accentMat = makeMat(spec.accent, 0.88);
+    const pantsMat = makeMat(spec.pants, 0.88);
+    const shoeMat = makeMat(0x181a20, 0.72);
+    const skinMat = makeMat(spec.skin, 0.68);
+    const hairMat = makeMat(spec.hair, 0.78);
+
+    // --- Articulated Legs ---
+    const hipY = 0.76 * h;
+    this.leftLegPivot.position.set(-0.095, hipY, 0);
+    this.rightLegPivot.position.set(0.095, hipY, 0);
+    this.bodyGroup.add(this.leftLegPivot, this.rightLegPivot);
+
+    const legGeo = new THREE.CapsuleGeometry(0.068, 0.52 * h, 6, 10);
+    const shoeGeo = new THREE.BoxGeometry(0.11, 0.08, 0.21);
+
+    for (const pivot of [this.leftLegPivot, this.rightLegPivot]) {
+      const leg = new THREE.Mesh(legGeo, pantsMat);
+      leg.position.y = -0.34 * h;
+      leg.castShadow = true;
+      pivot.add(leg);
+
+      const shoe = new THREE.Mesh(shoeGeo, shoeMat);
+      shoe.position.set(0, -0.71 * h, 0.04);
+      shoe.castShadow = true;
+      pivot.add(shoe);
+    }
+
+    // --- Upper Body (hips -> torso -> shoulders -> collar/hood -> arms -> head) ---
+    this.upperBody.position.set(0, hipY, 0);
+    this.bodyGroup.add(this.upperBody);
+
+    // Sculpted jacket torso
+    const torsoGeo = new THREE.CylinderGeometry(0.175, 0.205, 0.62 * h, 14);
+    const torso = new THREE.Mesh(torsoGeo, coatMat);
+    torso.position.y = 0.31 * h;
+    torso.castShadow = true;
+    torso.receiveShadow = true;
+    this.upperBody.add(torso);
+
+    // Soft shoulder line
+    const shoulderGeo = new THREE.CapsuleGeometry(0.105, 0.28, 6, 10);
     shoulderGeo.rotateZ(Math.PI / 2);
-    this.shouldersMesh = new THREE.Mesh(shoulderGeo, this.coatMat);
-    this.shouldersMesh.position.y = 0.92 * spec.height;
-    this.shouldersMesh.castShadow = true;
-    this.bodyGroup.add(this.shouldersMesh);
+    const shoulders = new THREE.Mesh(shoulderGeo, coatMat);
+    shoulders.position.y = 0.56 * h;
+    shoulders.castShadow = true;
+    this.upperBody.add(shoulders);
 
-    // Faceless minimalist head sphere
-    const headGeo = new THREE.SphereGeometry(0.165, 16, 14);
-    this.headMesh = new THREE.Mesh(headGeo, this.headMat);
-    this.headMesh.position.y = 1.18 * spec.height;
-    this.headMesh.castShadow = true;
-    this.bodyGroup.add(this.headMesh);
+    // Hoodie fold / coat collar around neck
+    const collarGeo = new THREE.TorusGeometry(0.125, 0.048, 8, 16);
+    collarGeo.rotateX(Math.PI / 2);
+    const collar = new THREE.Mesh(collarGeo, accentMat);
+    collar.position.set(0, 0.63 * h, -0.02);
+    collar.castShadow = true;
+    this.upperBody.add(collar);
 
-    // Subtle soft contact shadow disc beneath feet
-    const footShadowGeo = new THREE.CircleGeometry(0.34, 20);
-    footShadowGeo.rotateX(-Math.PI / 2);
-    const footShadowMat = new THREE.MeshBasicMaterial({
-      color: 0x050608,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-    });
-    const footShadow = new THREE.Mesh(footShadowGeo, footShadowMat);
-    footShadow.position.y = 0.015;
-    this.group.add(footShadow);
+    // Subtle student backpack on protagonist (immediately evokes university student!)
+    if (spec.hasBackpack) {
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36 * h, 0.14), accentMat);
+      pack.position.set(0, 0.34 * h, -0.2);
+      pack.castShadow = true;
+      this.upperBody.add(pack);
+    }
 
+    // Subtle canvas tote bag on TA's side
+    if (spec.hasTote) {
+      const tote = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32 * h, 0.26), accentMat);
+      tote.position.set(0.23, 0.14 * h, 0.02);
+      tote.castShadow = true;
+      this.upperBody.add(tote);
+    }
+
+    // --- Articulated Arms + Hands ---
+    const armY = 0.56 * h;
+    this.leftArmPivot.position.set(-0.23, armY, 0);
+    this.rightArmPivot.position.set(0.23, armY, 0);
+    this.upperBody.add(this.leftArmPivot, this.rightArmPivot);
+
+    const sleeveGeo = new THREE.CapsuleGeometry(0.056, 0.42 * h, 6, 10);
+    const handGeo = new THREE.SphereGeometry(0.048, 10, 8);
+    for (const armPivot of [this.leftArmPivot, this.rightArmPivot]) {
+      const sleeve = new THREE.Mesh(sleeveGeo, coatMat);
+      sleeve.position.y = -0.24 * h;
+      sleeve.castShadow = true;
+      armPivot.add(sleeve);
+
+      const hand = new THREE.Mesh(handGeo, skinMat);
+      hand.position.y = -0.49 * h;
+      armPivot.add(hand);
+    }
+
+    // --- Neck, Head & Stylized Hair Crown ---
+    this.headGroup.position.set(0, 0.66 * h, 0);
+    this.upperBody.add(this.headGroup);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.068, 0.11, 10), skinMat);
+    neck.position.y = 0.05;
+    this.headGroup.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 14), skinMat);
+    head.position.y = 0.2;
+    head.scale.set(0.95, 1.06, 0.98);
+    head.castShadow = true;
+    this.headGroup.add(head);
+
+    // Sculpted stylized hair helmet/bob silhouette (reads immediately as a real young person from behind & 3/4!)
+    const hairCrown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.156, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.64),
+      hairMat
+    );
+    hairCrown.position.set(0, 0.22, -0.015);
+    hairCrown.rotation.x = -0.18;
+    hairCrown.castShadow = true;
+    this.headGroup.add(hairCrown);
+
+    // Back hair drape for TA / female-coded classmates
+    if (kind === 'ta') {
+      const backHair = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.19, 12, 1, false, Math.PI * 0.55, Math.PI * 0.9), hairMat);
+      backHair.position.set(0, 0.12, -0.025);
+      this.headGroup.add(backHair);
+    }
+
+    // Soft grounded contact shadow
+    const shadowDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.35, 20),
+      new THREE.MeshBasicMaterial({
+        color: 0x050608,
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false,
+      })
+    );
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.y = 0.015;
+    this.group.add(shadowDisc);
+
+    // --- Warm Cupped Chest Light (Protagonist & Captain Stairwell) ---
     if (kind === 'player' || options.cuppingLight) {
       this.chestMat = new THREE.MeshStandardMaterial({
-        color: 0xffe9b5,
-        emissive: new THREE.Color(0xffca6b),
-        emissiveIntensity: kind === 'player' ? 2.2 : 1.1,
+        color: 0xfff0cc,
+        emissive: new THREE.Color(0xffc966),
+        emissiveIntensity: kind === 'player' ? 2.4 : 1.2,
         roughness: 0.2,
       });
-      const orbGeo = new THREE.SphereGeometry(kind === 'player' ? 0.095 : 0.065, 14, 12);
-      this.chestOrb = new THREE.Mesh(orbGeo, this.chestMat);
-      this.chestOrb.position.set(0, 0.82 * spec.height, 0.17);
-      this.bodyGroup.add(this.chestOrb);
+      this.chestOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(kind === 'player' ? 0.078 : 0.055, 14, 12),
+        this.chestMat
+      );
+      this.chestOrb.position.set(0, 0.34 * h, 0.24);
+      this.upperBody.add(this.chestOrb);
 
-      this.chestLight = new THREE.PointLight(0xffcf7a, kind === 'player' ? 2.6 : 0.9, 6.2, 1.8);
-      this.chestLight.position.set(0, 0.9, 0.2);
-      this.bodyGroup.add(this.chestLight);
+      this.chestLight = new THREE.PointLight(0xffcf78, kind === 'player' ? 2.8 : 1.1, 7.2, 1.7);
+      this.chestLight.position.set(0, 0.42 * h, 0.32);
+      this.upperBody.add(this.chestLight);
     }
 
     if (kind === 'player') {
-      // Floor concentric warm ripple aura shader (D-015 colorblind dual-channel)
+      // Floor concentric warm ripple aura (D-015 colorblind dual-channel)
       this.rippleMat = createWarmRippleMaterial();
       const planeGeo = new THREE.PlaneGeometry(5.2, 5.2);
       planeGeo.rotateX(-Math.PI / 2);
       this.ripplePlane = new THREE.Mesh(planeGeo, this.rippleMat);
-      this.ripplePlane.position.y = 0.04;
+      this.ripplePlane.position.y = 0.035;
       this.group.add(this.ripplePlane);
-
-      // Held request box visual (hidden unless carrying)
-      const boxGeo = new THREE.BoxGeometry(0.42, 0.34, 0.38);
-      const boxMat = new THREE.MeshStandardMaterial({
-        color: 0x8a919c,
-        roughness: 0.78,
-        metalness: 0.05,
-      });
-      this.carriedBoxMesh = new THREE.Mesh(boxGeo, boxMat);
-      this.carriedBoxMesh.position.set(0, 0.72, 0.34);
-      this.carriedBoxMesh.castShadow = true;
-      this.carriedBoxMesh.visible = false;
-      this.bodyGroup.add(this.carriedBoxMesh);
     }
 
-    // TA softly lit phone screen during Act 2 applause (D-008)
-    if (options.holdingPhone) {
-      const phoneGeo = new THREE.BoxGeometry(0.11, 0.02, 0.18);
-      const phoneMat = new THREE.MeshStandardMaterial({
-        color: 0xdce8ff,
-        emissive: new THREE.Color(0x9fc2ff),
-        emissiveIntensity: 1.8,
-        roughness: 0.2,
-      });
-      this.phoneMesh = new THREE.Mesh(phoneGeo, phoneMat);
-      this.phoneMesh.position.set(0, 0.86, 0.28);
-      this.phoneMesh.rotation.x = 0.35;
-      this.bodyGroup.add(this.phoneMesh);
+    if (kind === 'player' || kind === 'roommate') {
+      // Held cardboard parcel box with packing tape (hidden unless carrying)
+      this.carriedBoxGroup = new THREE.Group();
+      const cardboard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.34, 0.36),
+        new THREE.MeshStandardMaterial({ color: 0xa08463, roughness: 0.86 })
+      );
+      cardboard.castShadow = true;
+      const tape = new THREE.Mesh(
+        new THREE.BoxGeometry(0.43, 0.02, 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xc9b48e, roughness: 0.65 })
+      );
+      tape.position.y = 0.17;
+      this.carriedBoxGroup.add(cardboard, tape);
+      this.carriedBoxGroup.position.set(0, 0.28 * h, 0.39);
+      this.carriedBoxGroup.visible = false;
+      this.upperBody.add(this.carriedBoxGroup);
+    }
 
-      const phoneGlow = new THREE.PointLight(0xaac8ff, 0.65, 2.2, 2.0);
-      phoneGlow.position.set(0, 0.94, 0.32);
-      this.bodyGroup.add(phoneGlow);
-      // Slight head-down glance toward phone
-      this.headMesh.position.z = 0.06;
-      this.headMesh.position.y -= 0.05;
+    // TA softly glowing smartphone in Act 2 (D-008)
+    if (options.holdingPhone) {
+      const phone = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 0.018, 0.17),
+        new THREE.MeshStandardMaterial({
+          color: 0xdcebff,
+          emissive: new THREE.Color(0x7cb0ff),
+          emissiveIntensity: 1.45,
+          roughness: 0.25,
+        })
+      );
+      phone.position.set(0, 0.32 * h, 0.34);
+      phone.rotation.x = 0.42;
+      this.upperBody.add(phone);
+
+      const phoneGlow = new THREE.PointLight(0x8cbaff, 0.85, 2.6, 1.8);
+      phoneGlow.position.set(0, 0.48 * h, 0.38);
+      this.upperBody.add(phoneGlow);
+
+      // Arms raised slightly holding phone, head gently bowed toward screen
+      this.leftArmPivot.rotation.set(-0.78, 0, 0.22);
+      this.rightArmPivot.rotation.set(-0.78, 0, -0.22);
+      this.headGroup.rotation.x = 0.38;
+    }
+
+    if (options.cuppingLight) {
+      this.leftArmPivot.rotation.set(-0.85, 0, 0.32);
+      this.rightArmPivot.rotation.set(-0.85, 0, -0.32);
+      this.headGroup.rotation.x = 0.32;
     }
   }
 
@@ -174,79 +355,102 @@ export class CharacterRig {
   }): void {
     this.group.position.set(params.x, 0, params.z);
 
-    // Facing in 3D: 2D angle 0 (+X), PI/2 (+Z) -> Three.js Y rotation atan2(dx, dz) = PI/2 - facing
     let targetRotY = Math.PI / 2 - params.facing;
     if (params.squeezingGap) {
-      // Sideways squeeze posture through narrow finale gap!
       targetRotY += Math.PI * 0.42;
     }
     this.bodyGroup.rotation.y = targetRotY;
 
-    // Expressive stride bob
-    if (params.speed > 10) {
-      this.walkCycle += params.dt * (params.squeezingGap ? 4.2 : Math.min(11, params.speed * 0.045));
+    // Expressive walking leg & arm animation
+    const moving = params.speed > 10;
+    if (moving) {
+      this.walkCycle +=
+        params.dt * (params.squeezingGap ? 4.4 : Math.min(10.5, params.speed * 0.044));
     }
-    const strideBob = params.speed > 10 ? Math.abs(Math.sin(this.walkCycle)) * (params.stealthed ? 0.025 : 0.055) : 0;
-    const squeezeFrictionSway = params.squeezingGap && params.speed > 5 ? Math.sin(this.walkCycle * 1.5) * 0.08 : 0;
+    const swing = moving ? Math.sin(this.walkCycle) * (params.squeezingGap ? 0.2 : 0.46) : 0;
+    const strideBob = moving ? Math.abs(Math.sin(this.walkCycle)) * (params.stealthed ? 0.02 : 0.045) : 0;
+    this.leftLegPivot.rotation.x = swing;
+    this.rightLegPivot.rotation.x = -swing;
 
-    // Stealth posture: bowed head, tucked shoulders, translucent gray fade
+    // Stealth posture: head bows low, shoulders hunch inward, translucent shell
     const stealthBlend = params.stealthed && params.taStutterFlash < 0.4 ? 1 : 0;
-    const targetOpacity = stealthBlend ? 0.46 : 1.0;
-    this.coatMat.opacity += (targetOpacity - this.coatMat.opacity) * Math.min(1, params.dt * 14);
-    this.headMat.opacity = this.coatMat.opacity;
+    const targetOpacity = stealthBlend ? 0.52 : 1.0;
+    for (const m of this.fadeMaterials) {
+      m.opacity += (targetOpacity - m.opacity) * Math.min(1, params.dt * 12);
+    }
 
-    const targetPitch = stealthBlend
-      ? 0.24
+    const targetTorsoPitch = stealthBlend
+      ? 0.28
       : params.carryingBox
-        ? params.carryingHeavy ? 0.16 : 0.08
+        ? params.carryingHeavy ? 0.14 : 0.06
         : params.lightCharge > 0.05
-          ? -0.08 * params.lightCharge
-          : 0;
-    this.bodyGroup.rotation.x += (targetPitch - this.bodyGroup.rotation.x) * Math.min(1, params.dt * 10);
-    this.bodyGroup.rotation.z = squeezeFrictionSway;
+          ? -0.06 * params.lightCharge
+          : 0.02 * Math.sin(params.time * 1.8);
+    this.upperBody.rotation.x += (targetTorsoPitch - this.upperBody.rotation.x) * Math.min(1, params.dt * 10);
+
+    const targetHeadPitch = stealthBlend
+      ? 0.44
+      : params.lightCharge > 0.08
+        ? -0.14 * params.lightCharge
+        : 0.04;
+    this.headGroup.rotation.x += (targetHeadPitch - this.headGroup.rotation.x) * Math.min(1, params.dt * 10);
+
+    // Arm expressiveness: carrying box vs cupping chest light vs tucking in stealth vs walking
+    if (params.carryingBox) {
+      this.leftArmPivot.rotation.set(-0.92, 0, 0.18);
+      this.rightArmPivot.rotation.set(-0.92, 0, -0.18);
+    } else if (params.lightCharge > 0.04 || params.sputterPhase === 'rising' || params.sputterPhase === 'crackling') {
+      const lift = 0.55 + params.lightCharge * 0.42;
+      this.leftArmPivot.rotation.set(-lift, 0, 0.34);
+      this.rightArmPivot.rotation.set(-lift, 0, -0.34);
+    } else if (stealthBlend) {
+      this.leftArmPivot.rotation.set(-0.22 - swing * 0.25, 0, 0.2);
+      this.rightArmPivot.rotation.set(-0.22 + swing * 0.25, 0, -0.2);
+    } else {
+      this.leftArmPivot.rotation.set(-swing * 0.65, 0, 0.06);
+      this.rightArmPivot.rotation.set(swing * 0.65, 0, -0.06);
+    }
 
     // Gaze pressure / charge micro-tremor
     const tremorMag =
-      (params.gazeCount > 0 && !params.stealthed ? 0.014 : 0) +
-      (params.lightCharge > 0.05 && params.gazeCount > 0 ? 0.022 * params.lightCharge : 0) +
-      (params.sputterPhase === 'crackling' ? 0.032 : params.sputterPhase === 'rising' ? 0.018 : 0);
+      (params.gazeCount > 0 && !params.stealthed ? 0.012 : 0) +
+      (params.lightCharge > 0.05 && params.gazeCount > 0 ? 0.02 * params.lightCharge : 0) +
+      (params.sputterPhase === 'crackling' ? 0.028 : params.sputterPhase === 'rising' ? 0.015 : 0);
     const tremorX = tremorMag > 0 ? (Math.random() - 0.5) * tremorMag * 2 : 0;
     const tremorZ = tremorMag > 0 ? (Math.random() - 0.5) * tremorMag * 2 : 0;
+    const squeezeSway = params.squeezingGap && moving ? Math.sin(this.walkCycle * 1.5) * 0.07 : 0;
 
-    const targetScaleY = stealthBlend ? 0.89 : 1.0;
-    this.bodyGroup.scale.y += (targetScaleY - this.bodyGroup.scale.y) * Math.min(1, params.dt * 12);
+    this.bodyGroup.rotation.z = squeezeSway;
     this.bodyGroup.position.set(tremorX, strideBob, tremorZ);
 
-    // Carried box visual
-    if (this.carriedBoxMesh) {
-      this.carriedBoxMesh.visible = params.carryingBox;
-      const boxScale = params.carryingHeavy ? 1.32 : 0.88;
-      this.carriedBoxMesh.scale.set(boxScale, boxScale, boxScale);
+    if (this.carriedBoxGroup) {
+      this.carriedBoxGroup.visible = params.carryingBox;
+      const bs = params.carryingHeavy ? 1.24 : 0.82;
+      this.carriedBoxGroup.scale.setScalar(bs);
     }
 
-    // Chest warm orb & dynamic local point light (D-016: pure visual expression of light_power!)
+    // Warm chest orb & local point light (D-016: visual expression only!)
     if (this.chestOrb && this.chestMat && this.chestLight) {
       const sputterFlicker =
         params.sputterPhase === 'crackling'
-          ? Math.sin(params.time * 58) > 0 ? 1.1 : 0.1
+          ? Math.sin(params.time * 58) > 0 ? 1.15 : 0.08
           : params.sputterPhase === 'extinguished'
-            ? 0.12
+            ? 0.1
             : 1.0;
       const effectiveGlow =
-        (params.lightPower * (stealthBlend ? 0.22 : 1.0) +
-          params.lightCharge * 0.95 +
-          params.burstFlash * 1.4 +
-          params.taLeakPulse * 0.55) *
+        (params.lightPower * (stealthBlend ? 0.2 : 1.0) +
+          params.lightCharge * 1.05 +
+          params.burstFlash * 1.45 +
+          params.taLeakPulse * 0.6) *
         sputterFlicker;
 
-      const orbScale = Math.max(0.32, 0.45 + params.lightPower * 0.55 + params.lightCharge * 0.65);
+      const orbScale = Math.max(0.28, 0.42 + params.lightPower * 0.52 + params.lightCharge * 0.65);
       this.chestOrb.scale.setScalar(orbScale);
-      this.chestMat.emissiveIntensity = Math.max(0.18, effectiveGlow * 2.4);
-      this.chestLight.intensity = Math.max(0.18, effectiveGlow * 3.1);
-      this.chestLight.distance = 3.2 + params.lightPower * 3.4 + params.lightCharge * 3.0 + params.burstFlash * 4.0;
+      this.chestMat.emissiveIntensity = Math.max(0.16, effectiveGlow * 2.5);
+      this.chestLight.intensity = Math.max(0.15, effectiveGlow * 3.0);
+      this.chestLight.distance = 3.6 + params.lightPower * 3.8 + params.lightCharge * 3.2 + params.burstFlash * 4.2;
     }
 
-    // Concentric warm floor ripple shader
     if (this.rippleMat) {
       this.rippleMat.uniforms.uTime.value = params.time;
       this.rippleMat.uniforms.uPower.value = params.lightPower;
@@ -264,7 +468,10 @@ export class CharacterRig {
     z: number;
     facing: number;
     cuppingLight?: boolean;
+    walking?: boolean;
+    holdingBox?: boolean;
     time: number;
+    dt?: number;
     hidden?: boolean;
   }): void {
     this.group.visible = !params.hidden;
@@ -272,14 +479,43 @@ export class CharacterRig {
     this.group.position.set(params.x, 0, params.z);
     this.bodyGroup.rotation.y = Math.PI / 2 - params.facing;
 
+    if (params.walking) {
+      this.walkCycle += (params.dt ?? 0.016) * 5.8;
+      const swing = Math.sin(this.walkCycle) * 0.36;
+      this.leftLegPivot.rotation.x = swing;
+      this.rightLegPivot.rotation.x = -swing;
+      this.bodyGroup.position.y = Math.abs(Math.sin(this.walkCycle)) * 0.032;
+      if (!params.holdingBox) {
+        this.leftArmPivot.rotation.set(-swing * 0.5, 0, 0.06);
+        this.rightArmPivot.rotation.set(swing * 0.5, 0, -0.06);
+      }
+    } else {
+      this.leftLegPivot.rotation.x *= 0.85;
+      this.rightLegPivot.rotation.x *= 0.85;
+      this.bodyGroup.position.y = 0;
+    }
+
+    if (params.holdingBox) {
+      this.leftArmPivot.rotation.set(-0.92, 0, 0.18);
+      this.rightArmPivot.rotation.set(-0.92, 0, -0.18);
+      this.headGroup.rotation.x = 0.28;
+      this.upperBody.rotation.x = 0.14;
+      if (this.carriedBoxGroup) {
+        this.carriedBoxGroup.visible = true;
+        this.carriedBoxGroup.scale.setScalar(1.18);
+      }
+    } else if (this.carriedBoxGroup) {
+      this.carriedBoxGroup.visible = false;
+    }
+
     if (params.cuppingLight && this.chestMat && this.chestLight) {
-      // Captain's <=3s stairwell trembling cupped light (D-006: quiet unspoken vulnerability)
-      const shiver = Math.sin(params.time * 28) * 0.014;
+      // Captain's <=3s stairwell trembling cupped light (D-006)
+      const shiver = Math.sin(params.time * 28) * 0.015;
       this.bodyGroup.position.x = shiver;
-      this.bodyGroup.rotation.x = 0.2;
-      const flicker = 0.7 + 0.3 * Math.sin(params.time * 19);
-      this.chestMat.emissiveIntensity = 1.1 * flicker;
-      this.chestLight.intensity = 0.9 * flicker;
+      this.upperBody.rotation.x = 0.22;
+      const flicker = 0.68 + 0.32 * Math.sin(params.time * 19);
+      this.chestMat.emissiveIntensity = 1.2 * flicker;
+      this.chestLight.intensity = 1.15 * flicker;
     }
   }
 }
