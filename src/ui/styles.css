@@ -1,0 +1,526 @@
+:root {
+  --bg-void: #0b0d11;
+  --surface: rgba(16, 19, 25, 0.88);
+  --surface-border: rgba(215, 220, 228, 0.14);
+  --ink-primary: #eae6dc;
+  --ink-muted: #989ea8;
+  --warm-glow: #f2cf85;
+  --crimson: #d93840;
+  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+  --font-sans: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-void);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#canvas-root {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#canvas-root canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#overlay-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* --- Title Screen (Restrained Dark Architectural Monochrome) --- */
+.title-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 48%, rgba(28, 30, 36, 0.45), rgba(8, 10, 14, 0.92));
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+  transition: opacity 0.45s ease;
+}
+
+.title-screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.title-ember {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--warm-glow);
+  box-shadow: 0 0 22px 6px rgba(242, 207, 133, 0.45);
+  margin-bottom: 28px;
+  animation: emberBreathe 3.2s ease-in-out infinite;
+}
+
+@keyframes emberBreathe {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+.title-heading {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2.4rem, 5vw, 3.6rem);
+  font-weight: 400;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  color: var(--ink-primary);
+}
+
+.title-sub {
+  margin: 18px 0 42px;
+  font-size: 0.9rem;
+  letter-spacing: 0.22em;
+  color: var(--ink-muted);
+}
+
+.btn-start {
+  appearance: none;
+  background: rgba(242, 207, 133, 0.08);
+  border: 1px solid rgba(242, 207, 133, 0.36);
+  color: var(--ink-primary);
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  padding: 13px 44px;
+  cursor: pointer;
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+}
+
+.btn-start:hover {
+  background: rgba(242, 207, 133, 0.16);
+  border-color: rgba(242, 207, 133, 0.7);
+  transform: translateY(-1px);
+}
+
+.title-controls {
+  margin-top: 44px;
+  display: flex;
+  gap: 28px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: rgba(176, 182, 192, 0.72);
+}
+
+.title-controls kbd {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  padding: 2px 6px;
+  border: 1px solid rgba(200, 206, 216, 0.22);
+  border-radius: 3px;
+  color: var(--ink-primary);
+  margin-right: 4px;
+}
+
+/* --- Minimalist Corner Pause Button (Hidden during Finale Reveal & Epilogue!) --- */
+.pause-trigger {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  pointer-events: auto;
+  background: rgba(14, 17, 22, 0.62);
+  border: 1px solid rgba(215, 220, 228, 0.22);
+  color: rgba(232, 228, 220, 0.8);
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+  padding: 7px 13px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, border-color 0.2s ease;
+}
+
+.pause-trigger:hover {
+  border-color: rgba(242, 207, 133, 0.45);
+  color: var(--ink-primary);
+}
+
+.pause-trigger.hidden {
+  display: none;
+}
+
+/* --- Subtle Act Title Whisper (fades out after 3.2s, never permanent HUD) --- */
+.act-whisper {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  font-family: var(--font-serif);
+  font-size: 0.88rem;
+  letter-spacing: 0.26em;
+  color: rgba(232, 228, 220, 0.72);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.act-whisper.visible {
+  opacity: 1;
+  transition: opacity 0.45s ease;
+}
+
+/* --- Act 4B Arena 05:00 Clock (ONLY visible during Arena countdown) --- */
+.arena-clock {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 1.44rem;
+  letter-spacing: 0.2em;
+  color: rgba(242, 238, 230, 0.94);
+  background: rgba(10, 12, 16, 0.78);
+  border: 1px solid rgba(236, 232, 224, 0.24);
+  backdrop-filter: blur(4px);
+  padding: 5px 20px;
+  display: none;
+}
+
+.arena-clock.visible {
+  display: block;
+}
+
+.arena-clock.urgent {
+  color: rgba(244, 128, 128, 0.96);
+  border-color: rgba(235, 118, 118, 0.45);
+}
+
+/* --- Diegetic World-Projected Micro-Bubbles (max 2-3 per act, <=12 chars) --- */
+.bubble-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.world-bubble {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  color: rgba(236, 232, 224, 0.92);
+  background: rgba(14, 16, 21, 0.76);
+  border: 1px solid rgba(220, 224, 232, 0.16);
+  white-space: nowrap;
+  backdrop-filter: blur(3px);
+  transition: opacity 0.35s ease;
+}
+
+.world-bubble.warm {
+  border-color: rgba(242, 207, 133, 0.42);
+  color: #fce9be;
+}
+
+.world-bubble.cold {
+  border-color: rgba(155, 175, 202, 0.36);
+  color: #c7d4e4;
+}
+
+.world-bubble.sting {
+  border-color: rgba(217, 68, 76, 0.48);
+  color: #f4c6c8;
+}
+
+/* --- Calm Fullscreen Intertitle ("你没有得罪任何人。平安通过。" / "你推开了他，也没赶上门。") --- */
+.intertitle-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 10, 14, 0.92);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.9s ease;
+}
+
+.intertitle-layer.visible {
+  opacity: 1;
+}
+
+.intertitle-text {
+  font-family: var(--font-serif);
+  font-size: clamp(1.15rem, 2.2vw, 1.52rem);
+  font-weight: 400;
+  letter-spacing: 0.24em;
+  color: var(--ink-primary);
+  text-align: center;
+  max-width: 78vw;
+  line-height: 1.9;
+}
+
+/* --- Minimalist Credits (ZERO ratings, ZERO stats, ZERO Good/Bad label) --- */
+.credits-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #000000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.4s ease;
+}
+
+.credits-layer.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.credits-layer.instant {
+  transition: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.credits-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+
+.credits-content.shown {
+  opacity: 1;
+}
+
+.credits-title {
+  font-family: var(--font-serif);
+  font-size: 1.8rem;
+  letter-spacing: 0.48em;
+  text-indent: 0.48em;
+  color: rgba(234, 230, 220, 0.9);
+  margin: 0 0 18px;
+}
+
+.credits-line {
+  font-size: 0.82rem;
+  letter-spacing: 0.2em;
+  color: rgba(152, 158, 168, 0.72);
+  margin: 4px 0;
+}
+
+.btn-replay {
+  margin-top: 44px;
+  appearance: none;
+  background: transparent;
+  border: 1px solid rgba(234, 230, 220, 0.24);
+  color: rgba(234, 230, 220, 0.78);
+  font-family: var(--font-serif);
+  font-size: 0.86rem;
+  letter-spacing: 0.26em;
+  text-indent: 0.26em;
+  padding: 10px 28px;
+  cursor: pointer;
+  transition: border-color 0.25s ease, color 0.25s ease;
+}
+
+.btn-replay:hover {
+  border-color: rgba(242, 207, 133, 0.6);
+  color: var(--ink-primary);
+}
+
+/* --- Pause & Accessibility Modal (D-015) --- */
+.pause-modal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 9, 13, 0.78);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+
+.pause-modal.hidden {
+  display: none;
+}
+
+.pause-panel {
+  width: min(460px, 92vw);
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  padding: 28px 30px;
+}
+
+.pause-panel h2 {
+  margin: 0 0 20px;
+  font-family: var(--font-serif);
+  font-size: 1.12rem;
+  font-weight: 400;
+  letter-spacing: 0.26em;
+  color: var(--ink-primary);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(215, 220, 228, 0.08);
+  font-size: 0.84rem;
+  color: rgba(226, 222, 214, 0.86);
+}
+
+.setting-row input[type="range"] {
+  width: 148px;
+  accent-color: var(--warm-glow);
+}
+
+.setting-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--warm-glow);
+}
+
+.rebind-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(215, 220, 228, 0.24);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 5px 14px;
+  cursor: pointer;
+}
+
+.rebind-btn.listening {
+  border-color: var(--warm-glow);
+  color: var(--warm-glow);
+}
+
+.rebind-note {
+  margin: 8px 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  min-height: 1.2em;
+}
+
+.pause-actions {
+  margin-top: 22px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.btn-subtle {
+  background: transparent;
+  border: 1px solid rgba(215, 220, 228, 0.24);
+  color: var(--ink-primary);
+  font-size: 0.82rem;
+  letter-spacing: 0.14em;
+  padding: 8px 20px;
+  cursor: pointer;
+}
+
+.btn-subtle:hover {
+  border-color: rgba(242, 207, 133, 0.55);
+}
+
+/* --- ?debug=1 Developer Panel (Strictly hidden unless ?debug=1) --- */
+.debug-panel {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  width: 318px;
+  max-height: 82vh;
+  overflow-y: auto;
+  background: rgba(10, 12, 16, 0.9);
+  border: 1px solid rgba(242, 207, 133, 0.28);
+  padding: 12px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: #cfd5df;
+  pointer-events: auto;
+}
+
+.debug-panel h3 {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  color: var(--warm-glow);
+  letter-spacing: 0.08em;
+}
+
+.debug-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.debug-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(200, 208, 220, 0.18);
+  color: #dde3ec;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 5px 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.debug-btn:hover {
+  border-color: var(--warm-glow);
+}
+
+.debug-meta {
+  padding: 6px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  line-height: 1.55;
+  color: #9ba3b0;
+}
+
+.debug-slider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.debug-slider-row input {
+  width: 112px;
+}
