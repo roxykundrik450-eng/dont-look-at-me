@@ -226,7 +226,7 @@ export function buildLevel(
           { x: -210, y: -90, w: 280, h: 95, angle: 0.16 },
           { x: -210, y: 70, w: 280, h: 95, angle: 0.16 },
         ],
-        cameraOffset: { y: 7.8, z: 5.2 },
+        cameraOffset: { y: 5.8, z: 7.8 },
       };
     }
 
@@ -427,7 +427,7 @@ export function buildLevel(
           { x: -330, y: -165, w: 320, h: 110, angle: 0.14 },
           { x: -330, y: 195, w: 320, h: 110, angle: 0.14 },
         ],
-        cameraOffset: { y: 8.8, z: 5.6 },
+        cameraOffset: { y: 6.8, z: 7.8 },
       };
     }
 
@@ -604,7 +604,7 @@ export function buildLevel(
         windowShafts: [
           { x: -340, y: -145, w: 220, h: 120, angle: 0.1 },
         ],
-        cameraOffset: { y: 8.6, z: 5.5 },
+        cameraOffset: { y: 6.6, z: 7.8 },
       };
     }
 
@@ -756,7 +756,7 @@ export function buildLevel(
           { x: -340, y: 0, w: 120, h: 360, angle: 0.08 },
           { x: 290, y: 0, w: 120, h: 360, angle: 0.08 },
         ],
-        cameraOffset: { y: 8.8, z: 5.6 },
+        cameraOffset: { y: 6.4, z: 8.2 },
         dynamicDoor: {
           kind: 'narrowing_opportunity',
           x: 638,
@@ -834,7 +834,7 @@ export function buildLevel(
         nodes: [],
         guides: [],
         windowShafts: [],
-        cameraOffset: { y: 5.2, z: 6.5 },
+        cameraOffset: { y: 4.4, z: 6.9 },
         dynamicDoor: {
           kind: 'cold_closing',
           x: 0,
@@ -957,7 +957,7 @@ export function buildLevel(
           { x: -160, y: -120, w: 300, h: 110, angle: 0.12 },
           { x: -160, y: -310, w: 300, h: 110, angle: 0.12 },
         ],
-        cameraOffset: { y: 8.2, z: 5.4 },
+        cameraOffset: { y: 5.6, z: 7.8 },
       };
     }
 
@@ -1103,7 +1103,7 @@ export function buildLevel(
           { x: -70, y: -475, w: 250, h: 125, angle: 0.1 },
           { x: -70, y: -690, w: 250, h: 125, angle: 0.1 },
         ],
-        cameraOffset: { y: 8.8, z: 5.6 },
+        cameraOffset: { y: 6.6, z: 8.3 },
         dynamicDoor: {
           kind: 'finale_monument',
           x: 0,

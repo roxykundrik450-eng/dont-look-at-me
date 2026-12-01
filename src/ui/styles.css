@@ -66,8 +66,8 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 48%, rgba(28, 30, 36, 0.45), rgba(8, 10, 14, 0.92));
-  backdrop-filter: blur(4px);
+  background: radial-gradient(circle at 50% 46%, rgba(18, 24, 34, 0.24), rgba(10, 14, 21, 0.80));
+  backdrop-filter: blur(2.5px);
   pointer-events: auto;
   transition: opacity 0.45s ease;
 }

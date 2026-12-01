@@ -49,12 +49,14 @@ async function run() {
   const consoleErrors = [];
   const pageErrors = [];
 
+  const chromePath = '/usr/bin/google-chrome';
   const browser = await chromium.launch({
-    executablePath: '/usr/bin/google-chrome',
+    ...(fs.existsSync(chromePath) ? { executablePath: chromePath } : { channel: 'chromium' }),
     headless: true,
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
       '--use-gl=angle',
       '--use-angle=swiftshader',
       '--enable-webgl',
@@ -65,6 +67,21 @@ async function run() {
 
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const snap = async (name) => {
+      await page.evaluate(
+        () =>
+          new Promise((res) =>
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                window.__GAME_TEST__?.setRenderFrozen?.(true);
+                res();
+              })
+            )
+          )
+      );
+      await page.screenshot({ path: path.join(SHOT_DIR, name), timeout: 60000, animations: 'disabled' });
+      await page.evaluate(() => window.__GAME_TEST__?.setRenderFrozen?.(false));
+    };
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
@@ -82,7 +99,7 @@ async function run() {
     }
 
     // Capture atmospheric title screen first
-    await page.screenshot({ path: path.join(SHOT_DIR, '00_title_screen.png') });
+    await snap('00_title_screen.png');
 
     // Start game via button
     await page.click('#btn-start-game');
@@ -113,7 +130,7 @@ async function run() {
     await page.evaluate(() => window.__GAME_TEST__.setPlayerPos(0, -65));
     await page.keyboard.down('KeyK');
     await page.waitForTimeout(750);
-    await page.screenshot({ path: path.join(SHOT_DIR, '01_act1a_empty_classroom.png') });
+    await snap('01_act1a_empty_classroom.png');
     await page.waitForTimeout(850);
     await page.keyboard.up('KeyK');
     await page.waitForTimeout(350);
@@ -124,12 +141,12 @@ async function run() {
       window.__GAME_TEST__.setPlayerPos(-90, 145);
     });
     await page.waitForTimeout(650);
-    await page.screenshot({ path: path.join(SHOT_DIR, '02_act1b_lecture_gaze.png') });
+    await snap('02_act1b_lecture_gaze.png');
 
     // 3. Act 2 Party Stage 0.9s Struggle-Sputter (D-019)
     await page.evaluate(() => window.__GAME_TEST__.stepAct2SputterDemo());
     await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(SHOT_DIR, '03_act2_party_sputter.png') });
+    await snap('03_act2_party_sputter.png');
 
     // 4. Act 3 Corridor Choke-Point (narrowing East door + unavoidable Roommate heavy box pointing West)
     await page.evaluate(() => {
@@ -137,12 +154,12 @@ async function run() {
       window.__GAME_TEST__.setPlayerPos(-55, 0);
     });
     await page.waitForTimeout(2200); // wait past opening pan so player + roommate + corridor sightline frame cleanly
-    await page.screenshot({ path: path.join(SHOT_DIR, '04_act3_chokepoint.png') });
+    await snap('04_act3_chokepoint.png');
 
     // 5. Act 3 Cold White Room 4-second sequence (D-017)
     await page.evaluate(() => window.__GAME_TEST__.jump('act3_cold'));
     await page.waitForTimeout(260); // capture while closing slit visibly reveals roommate walking away + indifferent cold beam
-    await page.screenshot({ path: path.join(SHOT_DIR, '05_act3_cold_room.png') });
+    await snap('05_act3_cold_room.png');
 
     // 6. Act 4A Graduation Corridor (Captain stairwell + Roommate cooled distance + TA)
     await page.evaluate(() => {
@@ -150,7 +167,7 @@ async function run() {
       window.__GAME_TEST__.setPlayerPos(0, -85);
     });
     await page.waitForTimeout(450);
-    await page.screenshot({ path: path.join(SHOT_DIR, '06_act4a_corridor_ta.png') });
+    await snap('06_act4a_corridor_ta.png');
 
     // 7. Act 4B 05:00 Arena (shifting red gaze cones + Captain flank terminal + unmarked dark monumental door)
     await page.evaluate(() => {
@@ -158,17 +175,17 @@ async function run() {
       window.__GAME_TEST__.setPlayerPos(0, 60);
     });
     await page.waitForTimeout(450);
-    await page.screenshot({ path: path.join(SHOT_DIR, '07_act4b_arena_0500.png') });
+    await snap('07_act4b_arena_0500.png');
 
     // 8. Finale Reveal Close-Up (D-018: 9 cracks lit on monumental dark door, including crooked Act 2 crack!)
     await page.evaluate(() => window.__GAME_TEST__.triggerFinaleRevealAtMidpoint(9));
     await page.waitForTimeout(450);
-    await page.screenshot({ path: path.join(SHOT_DIR, '08_finale_cracks_reveal.png') });
+    await snap('08_finale_cracks_reveal.png');
 
     // 9. Promptless Extended Epilogue Corridor (D-013: ZERO UI, larger distant dark door + solitary red beam)
     await page.evaluate(() => window.__GAME_TEST__.jump('epilogue'));
     await page.waitForTimeout(500);
-    await page.screenshot({ path: path.join(SHOT_DIR, '09_epilogue_corridor.png') });
+    await snap('09_epilogue_corridor.png');
 
     // Verify spontaneous Light in Epilogue triggers instant crisp 'ka' cut to credits
     await page.waitForTimeout(350); // ensure epilogueGraceTimer > 0.65s even under software SwiftShader
@@ -183,7 +200,9 @@ async function run() {
       throw new Error(`Expected spontaneous epilogue light to enter credits, got phase=${epState.act4Phase}`);
     }
 
-    // Verify ?debug=1 mounts debug panel properly
+    // Verify ?debug=1 mounts debug panel properly (release prior WebGL context cleanly first)
+    await page.goto('about:blank');
+    await page.waitForTimeout(150);
     await page.goto(`${url}?debug=1`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(400);
     const debugPanelCount = await page.locator('#debug-panel').count();
@@ -209,8 +228,9 @@ async function run() {
     }));
   } finally {
     await browser.close();
-    server.kill('SIGTERM');
+    server.kill('SIGKILL');
   }
+  process.exit(0);
 }
 
 run().catch((err) => {

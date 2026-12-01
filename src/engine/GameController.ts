@@ -64,6 +64,7 @@ export class GameController {
 
   private started = false;
   private paused = false;
+  private renderFrozen = false;
   private debugEnabled: boolean;
   private rafId: number | null = null;
   private lastTimestamp = 0;
@@ -152,6 +153,7 @@ export class GameController {
     this.renderer.loadLevel(this.level, this.player.pos);
 
     window.addEventListener('resize', () => this.renderer.resize());
+    window.addEventListener('beforeunload', () => this.dispose());
     this.exposeTestHook();
     this.startLoop();
   }
@@ -192,7 +194,7 @@ export class GameController {
         this.started = true;
         this.loadAct('act2', 0.78);
         this.player.pos = { x: 0, y: -185 };
-        this.renderer.snapCamera({ x: -85, y: -165 }, 0.85, { y: 6.8, z: 5.4 });
+        this.renderer.snapCamera({ x: -75, y: -168 }, 0.95, { y: 5.2, z: 6.8 });
         this.activateAct2Stage();
         this.player.sputterPhase = 'rising';
         this.player.sputterTimer = 0.35;
@@ -212,7 +214,7 @@ export class GameController {
         this.ui.setPauseButtonVisible(false);
         this.ui.clearActWhisper();
         this.ui.setActionWhisper(null);
-        this.renderer.snapCamera({ x: 0, y: -254 }, 1.92, { y: 0.45, z: 6.8 });
+        this.renderer.snapCamera({ x: 0, y: -254 }, 2.02, { y: 0.55, z: 7.0 });
       },
       setPlayerPos: (x: number, y: number) => {
         this.player.pos.x = x;
@@ -220,6 +222,19 @@ export class GameController {
         this.renderer.snapCamera(this.player.pos, 0.85);
       },
       togglePause: () => this.togglePause(),
+      setRenderFrozen: (frozen: boolean) => {
+        if (this.renderFrozen === frozen) return;
+        this.renderFrozen = frozen;
+        if (frozen) {
+          if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+            this.rafId = null;
+          }
+        } else {
+          this.lastTimestamp = performance.now();
+          this.startLoop();
+        }
+      },
     };
   }
 
@@ -291,7 +306,7 @@ export class GameController {
       this.loadAct('act3_cold', 0.78);
       this.ui.clearActWhisper();
       this.ui.setActionWhisper(null);
-      this.renderer.snapCamera({ x: 0, y: 74 }, 0.85, { y: 5.2, z: 6.5 });
+      this.renderer.snapCamera({ x: 0, y: 68 }, 0.90, { y: 4.4, z: 6.9 });
       return;
     }
 
@@ -306,7 +321,7 @@ export class GameController {
       this.ui.setPauseButtonVisible(false);
       this.ui.clearActWhisper();
       this.ui.setActionWhisper(null);
-      this.renderer.snapCamera({ x: 0, y: -254 }, 1.92, { y: 0.45, z: 6.8 });
+      this.renderer.snapCamera({ x: 0, y: -254 }, 2.02, { y: 0.55, z: 7.0 });
       return;
     }
 
@@ -324,7 +339,7 @@ export class GameController {
       this.ui.setPauseButtonVisible(false);
       this.ui.clearActWhisper();
       this.ui.setActionWhisper(null);
-      this.renderer.snapCamera({ x: 0, y: -690 }, 1.95, { y: 1.45, z: 7.4 });
+      this.renderer.snapCamera({ x: 0, y: -640 }, 1.65, { y: 2.05, z: 7.4 });
       this.sound.setAmbient('empty_room');
       this.sound.startEpilogueBreeze();
       return;
@@ -412,12 +427,15 @@ export class GameController {
   private startLoop(): void {
     this.lastTimestamp = performance.now();
     const tick = (now: number) => {
-      this.rafId = requestAnimationFrame(tick);
+      if (this.renderFrozen) {
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
       const unscaledDt = Math.min(0.05, Math.max(0.001, (now - this.lastTimestamp) / 1000));
       this.lastTimestamp = now;
 
       if (this.paused) {
-        this.renderCurrentFrame(0);
+        this.rafId = requestAnimationFrame(tick);
         return;
       }
 
@@ -426,6 +444,7 @@ export class GameController {
         this.hitstopTimer = Math.max(0, this.hitstopTimer - unscaledDt);
         this.trauma = Math.max(0, this.trauma - unscaledDt * 1.4);
         this.renderCurrentFrame(unscaledDt * 0.08);
+        this.rafId = requestAnimationFrame(tick);
         return;
       }
 
@@ -437,6 +456,7 @@ export class GameController {
       }
 
       this.renderCurrentFrame(unscaledDt);
+      this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
   }
@@ -1244,36 +1264,36 @@ export class GameController {
           x: this.player.pos.x * 0.25 + ta.pos.x * 0.75,
           y: this.player.pos.y * 0.25 + ta.pos.y * 0.75,
         };
-        targetYOverride = 0.95;
-        zoomOverride = { y: 5.8, z: 4.8 };
+        targetYOverride = 1.05;
+        zoomOverride = { y: 4.6, z: 6.2 };
         glanceWorldAngle = Math.atan2(ta.pos.y - this.player.pos.y, ta.pos.x - this.player.pos.x);
       }
     } else if (this.level.actId === 'act3' && this.act3OpeningPanTimer > 0.30) {
       // Explicit opening sightline to narrowing East Opportunity Door (D-012)
       focusOverride = { x: 355, y: 0 };
-      targetYOverride = 0.85;
-      zoomOverride = { y: 8.4, z: 5.4 };
+      targetYOverride = 0.95;
+      zoomOverride = { y: 6.0, z: 7.8 };
     } else if (this.level.actId === 'act3_cold') {
       // Framing BOTH the sterile cold table/red gaze AND Roommate outside the closing south frosted doors (D-017)
-      focusOverride = { x: 0, y: 74 };
-      targetYOverride = 0.85;
-      zoomOverride = { y: 5.2, z: 6.5 };
+      focusOverride = { x: 0, y: 68 };
+      targetYOverride = 0.90;
+      zoomOverride = { y: 4.4, z: 6.9 };
     } else if (this.level.actId === 'act4b') {
       if (this.act4.phase === 'revealing_cracks') {
         // Monumental upward framing of all 9 kintsugi fissures with protagonist silhouette at the lower threshold!
         focusOverride = { x: 0, y: -254 };
-        targetYOverride = 1.92;
-        zoomOverride = { y: 0.45, z: 6.8 };
+        targetYOverride = 2.02;
+        zoomOverride = { y: 0.55, z: 7.0 };
       } else if (this.act4.phase === 'opening_door') {
         focusOverride = { x: 0, y: -254 };
-        targetYOverride = 1.50;
-        zoomOverride = { y: 2.2, z: 6.4 };
+        targetYOverride = 1.62;
+        zoomOverride = { y: 2.1, z: 6.8 };
       } else if (this.act4.phase === 'epilogue_corridor') {
         // Quiet single-shot corridor gaze toward the next larger dark door & lone sweeping crimson beam (D-013)
-        const focusY = Math.min(-690, this.player.pos.y - 195);
+        const focusY = Math.min(-640, this.player.pos.y - 145);
         focusOverride = { x: this.player.pos.x * 0.35, y: focusY };
-        targetYOverride = 1.95;
-        zoomOverride = { y: 1.45, z: 7.4 };
+        targetYOverride = 1.65;
+        zoomOverride = { y: 2.05, z: 7.4 };
       }
     }
 
@@ -1453,5 +1473,6 @@ export class GameController {
   public dispose(): void {
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.input.dispose();
+    this.renderer.dispose();
   }
 }
