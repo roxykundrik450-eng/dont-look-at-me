@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import type { NPCKind } from '../core/types';
-import { createWarmRippleMaterial } from './Shaders';
+import {
+  createBurstWaveMaterial,
+  createDiegeticChargeArcMaterial,
+  createWarmRippleMaterial,
+} from './Shaders';
 
 /**
  * Articulated Stylized-Realistic 3D University Student Character Rig.
@@ -9,6 +13,7 @@ import { createWarmRippleMaterial } from './Shaders';
  * - Autumn hoodie/jacket torso with collar, backpack/tote silhouette, and breathing
  * - Articulated arms that swing naturally, hug cardboard parcels, cradle chest light, or hold a glowing phone
  * - Sculpted head & stylized dark hair crown (anonymous/faceless per GDD, deeply human body language!)
+ * - Diegetic 3D radial charge/exposure/stealth ground rings, converging charge motes, and expanding burst wave!
  */
 export class CharacterRig {
   public readonly group = new THREE.Group();
@@ -26,6 +31,10 @@ export class CharacterRig {
   private readonly chestLight: THREE.PointLight | null = null;
   private readonly ripplePlane: THREE.Mesh | null = null;
   private readonly rippleMat: THREE.ShaderMaterial | null = null;
+  private readonly chargeArcMat: THREE.ShaderMaterial | null = null;
+  private readonly burstWaveMat: THREE.ShaderMaterial | null = null;
+  private readonly chargeMotes: THREE.Mesh[] = [];
+  private readonly alertGlint: THREE.Mesh | null = null;
   private readonly carriedBoxGroup: THREE.Group | null = null;
 
   private walkCycle = 0;
@@ -280,6 +289,58 @@ export class CharacterRig {
       this.ripplePlane = new THREE.Mesh(planeGeo, this.rippleMat);
       this.ripplePlane.position.y = 0.035;
       this.group.add(this.ripplePlane);
+
+      // Diegetic 3D clockwise charge arc + tightening red exposure pressure + silky blue stealth cloak ring
+      this.chargeArcMat = createDiegeticChargeArcMaterial();
+      const arcGeo = new THREE.PlaneGeometry(1.75, 1.75);
+      arcGeo.rotateX(-Math.PI / 2);
+      const arcMesh = new THREE.Mesh(arcGeo, this.chargeArcMat);
+      arcMesh.position.y = 0.05;
+      this.group.add(arcMesh);
+
+      // Expanding 3D warm golden shockwave sweeping across LIGHT_BURST_RADIUS (2.16m radius = 4.32m diameter)
+      this.burstWaveMat = createBurstWaveMaterial();
+      const burstGeo = new THREE.PlaneGeometry(4.5, 4.5);
+      burstGeo.rotateX(-Math.PI / 2);
+      const burstMesh = new THREE.Mesh(burstGeo, this.burstWaveMat);
+      burstMesh.position.y = 0.062;
+      this.group.add(burstMesh);
+
+      // 18 floating warm golden motes that physically pull inward into protagonist's chest while charging Light!
+      const moteGeo = new THREE.SphereGeometry(0.032, 6, 6);
+      const moteMat = new THREE.MeshBasicMaterial({
+        color: 0xffe7a8,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      for (let i = 0; i < 18; i++) {
+        const m = new THREE.Mesh(moteGeo, moteMat);
+        m.visible = false;
+        m.userData = {
+          angle: (i / 18) * Math.PI * 2,
+          phase: (i * 0.37) % 1,
+          heightOff: 0.35 + (i % 5) * 0.24,
+        };
+        this.group.add(m);
+        this.chargeMotes.push(m);
+      }
+    }
+
+    if (kind === 'crowd' || kind === 'teacher' || kind === 'roommate') {
+      // Subtle floating crimson attention diamond above gaze NPC head (flashes ONLY when snapped to player!)
+      const glintGeo = new THREE.OctahedronGeometry(0.095, 0);
+      const glintMat = new THREE.MeshBasicMaterial({
+        color: 0xff4448,
+        transparent: true,
+        opacity: 0.92,
+      });
+      this.alertGlint = new THREE.Mesh(glintGeo, glintMat);
+      this.alertGlint.position.set(0, 1.98 * h, 0);
+      this.alertGlint.scale.set(0.75, 1.45, 0.75);
+      this.alertGlint.visible = false;
+      this.group.add(this.alertGlint);
     }
 
     if (kind === 'player' || kind === 'roommate') {
@@ -345,6 +406,8 @@ export class CharacterRig {
     taLeakPulse: number;
     taStutterFlash: number;
     gazeCount: number;
+    exposureFrac: number;
+    stealthDeflect: number;
     sputterPhase: 'idle' | 'rising' | 'crackling' | 'extinguished';
     carryingBox: boolean;
     carryingHeavy: boolean;
@@ -461,6 +524,40 @@ export class CharacterRig {
       this.rippleMat.uniforms.uSputter.value = params.sputterPhase === 'crackling' ? 1.0 : 0.0;
       this.rippleMat.uniforms.uColorblind.value = params.colorblind ? 1.0 : 0.0;
     }
+
+    if (this.chargeArcMat) {
+      this.chargeArcMat.uniforms.uTime.value = params.time;
+      this.chargeArcMat.uniforms.uCharge.value = params.lightCharge;
+      this.chargeArcMat.uniforms.uGazeCount.value = params.gazeCount;
+      this.chargeArcMat.uniforms.uExposure.value = params.exposureFrac;
+      this.chargeArcMat.uniforms.uStealthed.value = stealthBlend;
+      this.chargeArcMat.uniforms.uStealthDeflect.value = params.stealthDeflect;
+      this.chargeArcMat.uniforms.uSputter.value = params.sputterPhase === 'crackling' ? 1.0 : 0.0;
+    }
+
+    if (this.burstWaveMat) {
+      this.burstWaveMat.uniforms.uBurst.value = params.burstFlash;
+    }
+
+    // Inward-converging golden charge motes (design.md: "蓄力时角色周围微粒向内收束")
+    const showMotes = params.lightCharge > 0.03;
+    for (const m of this.chargeMotes) {
+      m.visible = showMotes;
+      if (!showMotes) continue;
+      const baseAng = m.userData.angle as number;
+      const phase = m.userData.phase as number;
+      const heightOff = m.userData.heightOff as number;
+      // Under >=2 red gazes, sparks scatter violently outward; otherwise pull tightly inward into chest!
+      const scatter = params.gazeCount >= 2;
+      const speedMul = scatter ? -2.4 : 1.35 + params.lightCharge * 1.4;
+      const cycle = ((phase + params.time * speedMul) % 1 + 1) % 1;
+      const r = scatter ? 0.25 + cycle * 1.35 : 1.45 * (1 - cycle) + 0.16;
+      const ang = baseAng + params.time * (scatter ? 3.2 : 1.45) + cycle * 1.1;
+      const y = 1.05 + (heightOff - 0.85) * (1 - cycle * 0.72);
+      m.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
+      const sc = 0.5 + Math.sin(cycle * Math.PI) * (0.65 + params.lightCharge * 0.55);
+      m.scale.setScalar(sc);
+    }
   }
 
   public updateNPC(params: {
@@ -470,6 +567,7 @@ export class CharacterRig {
     cuppingLight?: boolean;
     walking?: boolean;
     holdingBox?: boolean;
+    snappedToPlayer?: boolean;
     time: number;
     dt?: number;
     hidden?: boolean;
@@ -478,6 +576,15 @@ export class CharacterRig {
     if (params.hidden) return;
     this.group.position.set(params.x, 0, params.z);
     this.bodyGroup.rotation.y = Math.PI / 2 - params.facing;
+
+    if (this.alertGlint) {
+      this.alertGlint.visible = Boolean(params.snappedToPlayer);
+      if (params.snappedToPlayer) {
+        this.alertGlint.rotation.y = params.time * 5.2;
+        const pulse = 0.92 + 0.22 * Math.sin(params.time * 16.0);
+        this.alertGlint.scale.set(0.75 * pulse, 1.45 * pulse, 0.75 * pulse);
+      }
+    }
 
     if (params.walking) {
       this.walkCycle += (params.dt ?? 0.016) * 5.8;

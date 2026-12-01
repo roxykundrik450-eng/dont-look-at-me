@@ -68,7 +68,7 @@ export class OverlayUI {
     this.titleEl.innerHTML = `
       <div class="title-ember" aria-hidden="true"></div>
       <h1 class="title-heading">别看我</h1>
-      <p class="title-sub">一部约十分钟的空间潜行与控光短片</p>
+      <p class="title-sub">按住隐身躲开目光 · 长按亮灯推开自己的门</p>
       <button type="button" class="btn-start" id="btn-start-game">走进走廊</button>
       <div class="title-controls">
         <span><kbd>WASD</kbd> / 方向键 移动</span>

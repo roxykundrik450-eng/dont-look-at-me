@@ -262,6 +262,7 @@ export interface RequestBoxVisual {
   group: THREE.Group;
   dashedRing: THREE.LineLoop;
   dropMarker: THREE.Group;
+  dropBeaconMat: THREE.MeshBasicMaterial;
 }
 
 export interface NodeVisual {
@@ -270,6 +271,8 @@ export interface NodeVisual {
   ringMat: THREE.MeshBasicMaterial;
   coreMat: THREE.MeshStandardMaterial;
   pointLight?: THREE.PointLight;
+  doorPivot?: THREE.Group;
+  doorSpillMat?: THREE.MeshBasicMaterial;
 }
 
 export interface BuiltArchitecture {
@@ -998,17 +1001,17 @@ function buildDynamicDoor(
     group.add(leafB);
 
     const slitGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.2, wM * 1.45),
+      new THREE.PlaneGeometry(7.6, wM * 1.6),
       new THREE.MeshBasicMaterial({
         map: createFeatheredSpillTexture(),
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.9,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
     slitGlow.rotation.x = -Math.PI / 2;
-    slitGlow.position.set(-2.1, 0.025, 0);
+    slitGlow.position.set(-3.8, 0.025, 0);
     group.add(slitGlow);
 
     const slitLight = new THREE.PointLight(0xffcf78, 3.5, 9.2, 1.6);
@@ -1264,19 +1267,35 @@ function buildRequestBoxVisual(box: RequestBoxEntity, s: number): RequestBoxVisu
   const dropMarker = new THREE.Group();
   dropMarker.position.set(box.dropTarget.x * s, 0.02, box.dropTarget.y * s);
   const dropPlate = new THREE.Mesh(
-    new THREE.RingGeometry(0.42, 0.54, 24),
+    new THREE.RingGeometry(0.42, 0.56, 24),
     new THREE.MeshBasicMaterial({
-      color: 0xa8c2dc,
+      color: 0x9fc4e8,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.55,
       depthWrite: false,
     })
   );
   dropPlate.rotation.x = -Math.PI / 2;
   dropMarker.add(dropPlate);
 
-  return { id: box.id, group, dashedRing, dropMarker };
+  // Translucent cool vertical beacon column that lights up smoothly while carrying the box!
+  const dropBeaconMat = new THREE.MeshBasicMaterial({
+    color: 0x8cb8e8,
+    transparent: true,
+    opacity: 0.08,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const dropBeacon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.32, 0.48, 1.85, 20, 1, true),
+    dropBeaconMat
+  );
+  dropBeacon.position.y = 0.92;
+  dropMarker.add(dropBeacon);
+
+  return { id: box.id, group, dashedRing, dropMarker, dropBeaconMat };
 }
 
 function buildNodeVisual(node: InteractNode, s: number): NodeVisual {
@@ -1287,54 +1306,118 @@ function buildNodeVisual(node: InteractNode, s: number): NodeVisual {
   const isStage = node.kind === 'act2_stage_zone' || node.kind === 'act1_call_zone';
   const isTutorial = node.kind === 'tutorial_lamp';
 
-  const ringRadius = isStage ? 0.92 : isExit ? 0.62 : 0.56;
+  const ringRadius = isStage ? 0.96 : isExit ? 0.68 : 0.62;
   const ringMat = new THREE.MeshBasicMaterial({
-    color: isStage ? 0xd9454b : 0xf4cf84,
+    color: isStage ? 0xe0484e : 0xf4cf84,
     side: THREE.DoubleSide,
     transparent: true,
-    opacity: node.active ? 0.34 : 0.0,
+    opacity: node.active ? 0.42 : 0.0,
     depthWrite: false,
   });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(ringRadius - 0.04, ringRadius, 32), ringMat);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(ringRadius - 0.045, ringRadius, 32), ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.022;
   group.add(ring);
 
   const coreMat = new THREE.MeshStandardMaterial({
-    color: isTutorial ? 0xffe6b2 : 0xe4dfd4,
+    color: isTutorial ? 0xffe8ba : 0xe4dfd4,
     emissive: new THREE.Color(isStage ? 0xc2383e : 0xf5c86e),
-    emissiveIntensity: node.active ? (isTutorial ? 1.8 : 0.75) : 0,
+    emissiveIntensity: node.active ? (isTutorial ? 0.55 : 0.75) : 0,
     roughness: 0.35,
   });
 
   let pointLight: THREE.PointLight | undefined;
-  if (isTutorial) {
-    // Vintage warm campus desk lamp on small stand
-    const stand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.14, 0.32, 12),
-      new THREE.MeshStandardMaterial({ color: 0x3b3834, roughness: 0.5, metalness: 0.4 })
-    );
-    stand.position.y = 0.16;
-    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.22, 0.22, 14), coreMat);
-    shade.position.y = 0.42;
-    group.add(stand, shade);
+  let doorPivot: THREE.Group | undefined;
+  let doorSpillMat: THREE.MeshBasicMaterial | undefined;
 
-    pointLight = new THREE.PointLight(0xffcf7a, 1.8, 6.8, 1.6);
-    pointLight.position.set(0, 0.78, 0);
+  if (isTutorial) {
+    // Iconic 1.52m tall vintage brass campus standing floor lamp (unmistakably visible over protagonist's shoulder!)
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0x6b5c42,
+      roughness: 0.42,
+      metalness: 0.55,
+    });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.06, 16), brassMat);
+    base.position.y = 0.03;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 1.32, 10), brassMat);
+    pole.position.y = 0.70;
+    pole.castShadow = true;
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 0.34, 16), coreMat);
+    shade.position.y = 1.44;
+    shade.castShadow = true;
+    group.add(base, pole, shade);
+
+    pointLight = new THREE.PointLight(0xffcf7a, 0.75, 9.5, 1.5);
+    pointLight.position.set(0, 1.55, 0);
     group.add(pointLight);
   } else if (node.kind === 'act1_opt' || node.kind === 'act2_opt') {
-    // Warm folded paper note / subtle glass cup on table
-    const note = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.18), coreMat);
-    note.position.y = 0.04;
+    // Warm folded paper note / glowing campus marker on subtle plinth
+    const note = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.22), coreMat);
+    note.position.y = 0.06;
     group.add(note);
   } else if (isExit) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.045, 0.22), coreMat);
-    bar.position.y = 0.028;
-    group.add(bar);
-    pointLight = new THREE.PointLight(0xffd788, 0, 5.5, 1.7);
-    pointLight.position.set(0, 1.0, 0);
+    // REAL 3D SWINGING ARCHITECTURAL EXIT DOORWAY! Starts closed -> swings open bathing floor in warm golden light!
+    const doorRoot = new THREE.Group();
+    const isEastWallDoor = node.id === 'act4a_exit';
+    if (isEastWallDoor) {
+      doorRoot.rotation.y = -Math.PI / 2;
+      doorRoot.position.x = 0.55;
+    } else {
+      doorRoot.position.z = -0.22;
+    }
+
+    const dW = 1.28;
+    const dH = 2.38;
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x4b4642, roughness: 0.62 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x6e5946, roughness: 0.72 });
+
+    const jambL = new THREE.Mesh(new THREE.BoxGeometry(0.14, dH + 0.14, 0.28), frameMat);
+    jambL.position.set(-dW / 2 - 0.07, (dH + 0.14) / 2, 0);
+    const jambR = new THREE.Mesh(new THREE.BoxGeometry(0.14, dH + 0.14, 0.28), frameMat);
+    jambR.position.set(dW / 2 + 0.07, (dH + 0.14) / 2, 0);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(dW + 0.28, 0.16, 0.30), frameMat);
+    lintel.position.set(0, dH + 0.08, 0);
+    doorRoot.add(jambL, jambR, lintel);
+
+    // Warm backlit doorway backdrop (shines brightly when door leaf swings open!)
+    const backing = new THREE.Mesh(new THREE.PlaneGeometry(dW, dH), coreMat);
+    backing.position.set(0, dH / 2, -0.06);
+    doorRoot.add(backing);
+
+    // Hinged swinging wooden door leaf + brass handle
+    doorPivot = new THREE.Group();
+    doorPivot.position.set(-dW / 2, 0, 0.04);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(dW, dH, 0.09), leafMat);
+    leaf.position.set(dW / 2, dH / 2, 0);
+    leaf.castShadow = true;
+    const knob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xd8bf86, roughness: 0.35, metalness: 0.65 })
+    );
+    knob.position.set(dW - 0.14, 1.05, 0.07);
+    doorPivot.add(leaf, knob);
+    doorRoot.add(doorPivot);
+
+    // Feathered golden floor spill pouring out from the open doorway!
+    doorSpillMat = new THREE.MeshBasicMaterial({
+      map: createFeatheredBottomGlowTexture(),
+      color: 0xffdf96,
+      transparent: true,
+      opacity: node.active ? 0.72 : 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const spill = new THREE.Mesh(new THREE.PlaneGeometry(dW * 1.45, 2.6), doorSpillMat);
+    spill.rotation.x = -Math.PI / 2;
+    spill.position.set(0, 0.026, 1.35);
+    doorRoot.add(spill);
+
+    group.add(doorRoot);
+
+    pointLight = new THREE.PointLight(0xffd788, node.active ? 2.6 : 0, 7.5, 1.5);
+    pointLight.position.set(0, 1.4, isEastWallDoor ? 0 : 0.65);
     group.add(pointLight);
   }
 
-  return { id: node.id, group, ringMat, coreMat, pointLight };
+  return { id: node.id, group, ringMat, coreMat, pointLight, doorPivot, doorSpillMat };
 }

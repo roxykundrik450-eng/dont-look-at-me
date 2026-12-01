@@ -339,9 +339,14 @@ export class SceneRenderer {
     const s = 1 / this.config.PX_PER_METER;
     const { level, player, npcs, occluders, act3, act4, settings, time, dt } = params;
 
-    // 1. Update protagonist articulated 3D rig
+    // 1. Update protagonist articulated 3D rig + diegetic 3D charge/exposure/stealth ground signifiers
     if (this.playerRig) {
       const box = level.boxes.find((b) => b.id === player.carryingBoxId);
+      const exposureFrac = Math.min(
+        1,
+        player.exposureTimer / Math.max(0.1, this.config.GAZE_EXPOSURE_STAGGER)
+      );
+      const stealthDeflect = player.stealthed && player.gazeCount > 0 ? 1.0 : 0.0;
       this.playerRig.updatePlayer({
         x: player.pos.x * s,
         z: player.pos.y * s,
@@ -354,6 +359,8 @@ export class SceneRenderer {
         taLeakPulse: player.taLeakPulse,
         taStutterFlash: player.taStutterFlash,
         gazeCount: player.gazeCount,
+        exposureFrac,
+        stealthDeflect,
         sputterPhase: player.sputterPhase,
         carryingBox: Boolean(box),
         carryingHeavy: Boolean(box?.heavy),
@@ -382,6 +389,7 @@ export class SceneRenderer {
           cuppingLight: npc.cuppingLight,
           walking: isWalking,
           holdingBox,
+          snappedToPlayer: Boolean(npc.snappedToPlayer),
           time,
           dt,
           hidden: npc.hidden,
@@ -469,19 +477,37 @@ export class SceneRenderer {
         bv.group.position.set(box.pos.x * s, 0, box.pos.y * s);
         bv.dashedRing.rotation.y = time * 0.25;
         bv.dropMarker.visible = box.state === 'waiting' || box.state === 'carried';
+        // Brightly pulse vertical cool delivery beacon while player is carrying the parcel!
+        const targetBeacon =
+          box.state === 'carried' ? 0.34 + 0.14 * Math.sin(time * 4.2) : 0.07;
+        bv.dropBeaconMat.opacity += (targetBeacon - bv.dropBeaconMat.opacity) * Math.min(1, dt * 7);
       }
 
       for (const node of level.nodes) {
         const nv = this.arch.nodeVisuals.get(node.id);
         if (!nv) continue;
         const pulse = 0.78 + 0.22 * Math.sin(time * 2.6);
-        nv.ringMat.opacity = node.active && !node.completed && !inFinaleCinema ? 0.38 * pulse : 0.0;
-        if (node.kind === 'tutorial_lamp' && node.completed) {
-          nv.coreMat.emissiveIntensity = 2.6;
-          if (nv.pointLight) nv.pointLight.intensity = 3.6;
+        nv.ringMat.opacity = node.active && !node.completed && !inFinaleCinema ? 0.42 * pulse : 0.0;
+        if (node.kind === 'tutorial_lamp') {
+          const targetEmissive = node.completed ? 2.9 : 0.55 + 0.22 * pulse;
+          nv.coreMat.emissiveIntensity +=
+            (targetEmissive - nv.coreMat.emissiveIntensity) * Math.min(1, dt * 6);
+          if (nv.pointLight) {
+            const targetInt = node.completed ? 4.4 : 0.85 * pulse;
+            nv.pointLight.intensity += (targetInt - nv.pointLight.intensity) * Math.min(1, dt * 5);
+          }
         } else if (node.kind === 'act_exit_door') {
-          nv.coreMat.emissiveIntensity = node.active ? 1.7 * pulse : 0.0;
-          if (nv.pointLight) nv.pointLight.intensity = node.active ? 2.2 : 0;
+          nv.coreMat.emissiveIntensity = node.active ? 2.1 * pulse : 0.0;
+          if (nv.pointLight) nv.pointLight.intensity = node.active ? 3.2 : 0;
+          // Physically swing the 3D wooden exit door open and pour golden floor light out!
+          if (nv.doorPivot) {
+            const targetRot = node.active ? -Math.PI * 0.48 : 0;
+            nv.doorPivot.rotation.y += (targetRot - nv.doorPivot.rotation.y) * Math.min(1, dt * 4.5);
+          }
+          if (nv.doorSpillMat) {
+            const targetSpill = node.active ? 0.78 * pulse : 0.0;
+            nv.doorSpillMat.opacity += (targetSpill - nv.doorSpillMat.opacity) * Math.min(1, dt * 5.0);
+          }
         } else if (
           node.kind === 'act4_final_door' &&
           act4.phase === 'final_window' &&

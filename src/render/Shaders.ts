@@ -210,6 +210,155 @@ export function createWarmRippleMaterial(): THREE.ShaderMaterial {
 }
 
 /**
+ * Diegetic 3D World-Space Gameplay Ring (ZERO numeric HUD!):
+ * Immediately communicates all 3 tactile rules right around the protagonist's feet:
+ * - Light Charge: smooth clockwise golden arc (0 -> 360 deg); shudders orange in 1 gaze;
+ *   turns jagged crimson draining backward in >=2 gazes!
+ * - Unstealthed Red Exposure: tightening jagged crimson pressure ring as 1.8s recoil nears!
+ * - Stealth Cloak: sleek cool translucent cocoon ring that shimmers gently when red gaze glides over you!
+ */
+export function createDiegeticChargeArcMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uCharge: { value: 0 },
+      uGazeCount: { value: 0 },
+      uExposure: { value: 0 },
+      uStealthed: { value: 0 },
+      uStealthDeflect: { value: 0 },
+      uSputter: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uCharge;
+      uniform float uGazeCount;
+      uniform float uExposure;
+      uniform float uStealthed;
+      uniform float uStealthDeflect;
+      uniform float uSputter;
+      varying vec2 vUv;
+
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0 || r < 0.25) discard;
+
+        // Angle clockwise starting from top (-Z / north in world space)
+        float ang = atan(p.x, -p.y); // -PI..PI
+        float normAng = fract(ang / 6.2831853);
+
+        vec3 outCol = vec3(0.0);
+        float outAlpha = 0.0;
+
+        // 1. Light Charge Radial Progress Arc (outer crisp ring r ~ 0.72)
+        if (uCharge > 0.015) {
+          float jitter = uGazeCount >= 1.5
+            ? sin(ang * 24.0 + uTime * 42.0) * 0.025
+            : uGazeCount >= 0.5
+              ? sin(ang * 14.0 + uTime * 22.0) * 0.012
+              : 0.0;
+          float trackBand = exp(-pow((r - 0.72) / 0.032, 2.0));
+          float fillMask = step(normAng, uCharge);
+          float leadSpark = exp(-pow(abs(normAng - uCharge) / 0.028, 2.0)) * exp(-pow((r - 0.72) / 0.06, 2.0));
+
+          // Color clearly encodes Rule 2: calm gold (0 gaze) -> tense amber (1 gaze) -> fractured crimson (>=2 gazes)
+          vec3 cleanGold = vec3(1.0, 0.90, 0.62);
+          vec3 gritAmber = vec3(1.0, 0.56, 0.20);
+          vec3 lockRed   = vec3(1.0, 0.20, 0.22);
+          vec3 arcCol = uGazeCount >= 1.5 ? lockRed : (uGazeCount >= 0.5 ? gritAmber : cleanGold);
+
+          float sputterMod = 1.0 - uSputter * (0.45 + 0.45 * sin(uTime * 54.0));
+          float arcBand = exp(-pow((r - (0.72 + jitter)) / 0.042, 2.0));
+
+          outCol += arcCol * (trackBand * 0.16 + arcBand * fillMask * 0.92 + leadSpark * 1.1) * sputterMod;
+          outAlpha += (trackBand * 0.16 + arcBand * fillMask * 0.85 + leadSpark * 0.95) * sputterMod;
+        }
+
+        // 2. Unstealthed Red Exposure Pressure Ring (tightens inward as 1.80s recoil nears!)
+        if (uExposure > 0.02 && uStealthed < 0.5) {
+          float targetR = mix(0.88, 0.44, uExposure);
+          float teeth = sin(ang * 28.0 - uTime * 16.0) * 0.018 * uExposure;
+          float ring = exp(-pow((r - (targetR + teeth)) / 0.036, 2.0));
+          vec3 dangerCol = vec3(0.98, 0.18, 0.20);
+          float pulse = 0.75 + 0.25 * sin(uTime * 18.0);
+          outCol += dangerCol * ring * (0.35 + 0.65 * uExposure) * pulse;
+          outAlpha += ring * (0.32 + 0.58 * uExposure) * pulse;
+        }
+
+        // 3. Silky Stealth Cocoon Ring + Red Gaze Deflection Shimmer (immediately communicates "J hides me!")
+        if (uStealthed > 0.05) {
+          float dash = smoothstep(0.25, 0.65, 0.5 + 0.5 * sin(ang * 12.0 + uTime * 2.0));
+          float cloakR = 0.58 + 0.02 * sin(uTime * 3.0);
+          float cloakRing = exp(-pow((r - cloakR) / 0.032, 2.0)) * (0.45 + 0.55 * dash);
+          float deflectWave = exp(-pow((r - (0.64 + 0.14 * sin(uTime * 14.0))) / 0.05, 2.0)) * uStealthDeflect;
+          vec3 coolShield = vec3(0.56, 0.76, 0.98);
+          vec3 deflectCol = vec3(0.82, 0.92, 1.0);
+          outCol += (coolShield * cloakRing * 0.48 + deflectCol * deflectWave * 0.85) * uStealthed;
+          outAlpha += (cloakRing * 0.42 + deflectWave * 0.72) * uStealthed;
+        }
+
+        if (outAlpha < 0.005) discard;
+        gl_FragColor = vec4(outCol, clamp(outAlpha, 0.0, 0.92));
+      }
+    `,
+  });
+}
+
+/**
+ * 3D Expanding Warm Light Burst Shockwave Ring:
+ * Sweeps outward across exact LIGHT_BURST_RADIUS when a Light Charge breaks through at 100%!
+ */
+export function createBurstWaveMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uBurst: { value: 0 }, // 1.0 right at burst -> decays smoothly to 0.0
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uBurst;
+      varying vec2 vUv;
+      void main() {
+        if (uBurst <= 0.005) discard;
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+
+        float progress = 1.0 - uBurst; // 0 -> 1 outward
+        float waveR = mix(0.08, 0.96, pow(progress, 0.65));
+        float mainRing = exp(-pow((r - waveR) / 0.065, 2.0));
+        float innerGlow = exp(-pow((r - waveR * 0.82) / 0.16, 2.0)) * 0.32;
+        float fade = pow(uBurst, 0.75) * (1.0 - smoothstep(0.88, 1.0, r));
+
+        vec3 col = mix(vec3(1.0, 0.94, 0.74), vec3(1.0, 0.74, 0.36), r);
+        float a = (mainRing + innerGlow) * fade * 0.92;
+        gl_FragColor = vec4(col * a, a);
+      }
+    `,
+  });
+}
+
+/**
  * Volumetric Window God-Ray Shader:
  * Soft diagonal golden-hour or blue-hour sunbeams slanting through 3D campus windows.
  */

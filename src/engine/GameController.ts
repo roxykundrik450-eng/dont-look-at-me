@@ -38,7 +38,7 @@ import type {
 } from '../core/types';
 import { SceneRenderer } from '../render/SceneRenderer';
 import { OverlayUI, type WorldBubbleView } from '../ui/OverlayUI';
-import { createDefaultKeyBindings, InputManager } from './InputManager';
+import { createDefaultKeyBindings, formatKeyCode, InputManager } from './InputManager';
 
 export class GameController {
   public readonly config: GameConfig;
@@ -1314,13 +1314,73 @@ export class GameController {
         }
       }
 
-      // Subtle safe tutorial whisper only in Act 1A lamp & Act 1B corridor start
+      const bKeys = this.input.getBindings();
+      const sKey = formatKeyCode(bKeys.stealth);
+      const lKey = formatKeyCode(bKeys.light);
+
+      // Contextual world-space action signifiers (factual keys & goals ONLY — zero numeric HUD, zero preaching!)
       for (const node of this.level.nodes) {
-        if (node.active && !node.completed && node.label && dist(this.player.pos, node.pos) <= 185) {
-          const proj = this.renderer.projectWorldToScreen(node.pos, 1.15);
+        if (!node.active || node.completed) continue;
+        const d = dist(this.player.pos, node.pos);
+
+        if (node.kind === 'tutorial_lamp' && d <= 440) {
+          const proj = this.renderer.projectWorldToScreen(node.pos, 1.95);
           bubbles.push({
             id: `node_${node.id}`,
-            text: node.label,
+            text: d <= 115 ? `长按 ${lKey} / 空格 点亮` : `走到灯旁 · 长按 ${lKey} / 空格`,
+            screenX: proj.x,
+            screenY: proj.y,
+            tone: 'warm',
+            visible: proj.visible,
+          });
+        } else if (node.kind === 'act_exit_door' && d <= 520) {
+          const exitLabel =
+            this.level.actId === 'act1a'
+              ? '走进走廊 →'
+              : this.level.actId === 'act4a'
+                ? '进入赛场 →'
+                : '走向出口 →';
+          const proj = this.renderer.projectWorldToScreen(node.pos, 2.45);
+          bubbles.push({
+            id: `node_${node.id}`,
+            text: exitLabel,
+            screenX: proj.x,
+            screenY: proj.y,
+            tone: 'warm',
+            visible: proj.visible,
+          });
+        } else if ((node.kind === 'act1_opt' || node.kind === 'act2_opt') && d <= 195) {
+          const proj = this.renderer.projectWorldToScreen(node.pos, 1.08);
+          bubbles.push({
+            id: `node_${node.id}`,
+            text: `${node.label ?? '互动'} · 长按 ${lKey} / 空格`,
+            screenX: proj.x,
+            screenY: proj.y,
+            tone: 'warm',
+            visible: proj.visible,
+          });
+        } else if (node.kind === 'act4_ta_window' && !this.act4TaDeparted && d <= 185) {
+          const proj = this.renderer.projectWorldToScreen(node.pos, 1.25);
+          bubbles.push({
+            id: `node_${node.id}`,
+            text: `长按 ${lKey} / 空格 告别`,
+            screenX: proj.x,
+            screenY: proj.y,
+            tone: 'warm',
+            visible: proj.visible,
+          });
+        } else if (
+          node.kind === 'act4_final_door' &&
+          this.level.actId === 'act4b' &&
+          (this.act4.phase === 'stage1' ||
+            this.act4.phase === 'stage2' ||
+            this.act4.phase === 'final_window') &&
+          d <= 290
+        ) {
+          const proj = this.renderer.projectWorldToScreen(node.pos, 1.55);
+          bubbles.push({
+            id: `node_${node.id}`,
+            text: this.act4.phase === 'final_window' ? `长按 ${lKey} / 空格` : `到门前长按 ${lKey} / 空格 撞门`,
             screenX: proj.x,
             screenY: proj.y,
             tone: 'warm',
@@ -1329,11 +1389,80 @@ export class GameController {
         }
       }
 
-      if (this.level.actId === 'act1b' && this.player.pos.y > 200 && !this.player.stealthed) {
-        const proj = this.renderer.projectWorldToScreen(this.player.pos, 1.98);
+      // Request Box carry-vs-reject signifiers (makes Act 1B small box & Act 3 Roommate dilemma 100% clear!)
+      for (const box of this.level.boxes) {
+        if (box.state === 'waiting' && dist(this.player.pos, box.pos) <= 195) {
+          const proj = this.renderer.projectWorldToScreen(box.pos, 0.92);
+          bubbles.push({
+            id: `box_act_${box.id}`,
+            text: box.heavy
+              ? `按住 ${sKey} 帮搬（反方向） / 长按 ${lKey} 推开`
+              : `按住 ${sKey} 顺手帮递`,
+            screenX: proj.x,
+            screenY: proj.y,
+            tone: box.heavy ? 'warm' : 'cold',
+            visible: proj.visible,
+          });
+        } else if (box.state === 'carried') {
+          const proj = this.renderer.projectWorldToScreen(box.dropTarget, 2.05);
+          bubbles.push({
+            id: `box_drop_${box.id}`,
+            text: box.heavy ? `按住 ${sKey} 送到左侧楼下` : `按住 ${sKey} 送到蓝色光圈`,
+            screenX: proj.x,
+            screenY: proj.y,
+            tone: 'cold',
+            visible: proj.visible,
+          });
+        }
+      }
+
+      // Act 3 post-reject sprint signifier toward narrowing East Opportunity Door
+      if (
+        this.level.actId === 'act3' &&
+        this.act3.roommateState === 'rejected' &&
+        !this.act3.doorClosed &&
+        this.act3.outcome === 'pending'
+      ) {
+        const oppDoor = this.level.nodes.find((n) => n.kind === 'act3_opportunity_door');
+        if (oppDoor) {
+          const proj = this.renderer.projectWorldToScreen(oppDoor.pos, 2.2);
+          bubbles.push({
+            id: 'act3_sprint_hint',
+            text: '冲向正在合拢的门 →',
+            screenX: proj.x,
+            screenY: proj.y,
+            tone: 'warm',
+            visible: proj.visible,
+          });
+        }
+      }
+
+      // Forced spotlight & Stealth teach hints
+      if (this.act1CallActive) {
+        const proj = this.renderer.projectWorldToScreen(this.player.pos, 2.08);
+        bubbles.push({
+          id: 'act1_call_hint',
+          text: `隐身失灵 · 长按 ${lKey} / 空格 坚持答完`,
+          screenX: proj.x,
+          screenY: proj.y,
+          tone: 'warm',
+          visible: proj.visible,
+        });
+      } else if (this.act2StageActive) {
+        const proj = this.renderer.projectWorldToScreen(this.player.pos, 2.08);
+        bubbles.push({
+          id: 'act2_stage_hint',
+          text: `隐身失灵 · 长按 ${lKey} / 空格`,
+          screenX: proj.x,
+          screenY: proj.y,
+          tone: 'sting',
+          visible: proj.visible,
+        });
+      } else if (this.level.actId === 'act1b' && this.player.pos.y > 140 && !this.player.stealthed) {
+        const proj = this.renderer.projectWorldToScreen(this.player.pos, 2.04);
         bubbles.push({
           id: 'act1b_stealth_hint',
-          text: '按住 J / 右键 隐身',
+          text: `按住 ${sKey} / 右键 隐身躲红光`,
           screenX: proj.x,
           screenY: proj.y,
           tone: 'cold',

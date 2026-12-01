@@ -410,7 +410,7 @@ export function buildLevel(
           },
           {
             id: 'act1b_exit',
-            pos: { x: 0, y: -362 },
+            pos: { x: 345, y: -362 },
             radius: 56,
             kind: 'act_exit_door',
             active: false,
@@ -420,6 +420,7 @@ export function buildLevel(
         guides: [
           { from: { x: -360, y: 265 }, to: { x: 0, y: 265 }, color: 'warm', opacity: 0.24 },
           { from: { x: 0, y: 265 }, to: { x: 0, y: -145 }, color: 'warm', opacity: 0.34 },
+          { from: { x: 0, y: -145 }, to: { x: 345, y: -362 }, color: 'warm', opacity: 0.18 },
           { from: { x: -245, y: 162 }, to: { x: -395, y: 105 }, color: 'cool', opacity: 0.3 },
         ],
         windowShafts: [
