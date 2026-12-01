@@ -39,6 +39,7 @@ export class OverlayUI {
   private actWhisperEl: HTMLElement;
   private clockEl: HTMLElement;
   private bubbleLayerEl: HTMLElement;
+  private actionWhisperEl: HTMLElement;
   private intertitleEl: HTMLElement;
   private intertitleTextEl: HTMLElement;
   private creditsEl: HTMLElement;
@@ -77,7 +78,8 @@ export class OverlayUI {
       </div>
     `;
     this.root.appendChild(this.titleEl);
-    this.titleEl.querySelector('#btn-start-game')?.addEventListener('click', () => {
+    this.titleEl.querySelector('#btn-start-game')?.addEventListener('click', (e) => {
+      (e.currentTarget as HTMLElement | null)?.blur();
       this.titleEl.classList.add('hidden');
       callbacks.onStartGame();
     });
@@ -101,10 +103,15 @@ export class OverlayUI {
     this.clockEl.textContent = '05:00';
     this.root.appendChild(this.clockEl);
 
-    // 5. Projected micro-bubble container
+    // 5. Projected micro-bubble container (reserved for natural human spoken anchors!)
     this.bubbleLayerEl = document.createElement('div');
     this.bubbleLayerEl.className = 'bubble-layer';
     this.root.appendChild(this.bubbleLayerEl);
+
+    // 5b. Quiet bottom-margin factual control whisper (zero numeric HUD, never overlaps 3D characters!)
+    this.actionWhisperEl = document.createElement('div');
+    this.actionWhisperEl.className = 'action-whisper';
+    this.root.appendChild(this.actionWhisperEl);
 
     // 6. Calm fullscreen intertitle (Act 3 settlements)
     this.intertitleEl = document.createElement('div');
@@ -334,6 +341,7 @@ export class OverlayUI {
     this.hideCredits();
     this.hideIntertitle();
     this.setArenaClock(null);
+    this.setActionWhisper(null);
   }
 
   public hideTitle(): void {
@@ -346,6 +354,17 @@ export class OverlayUI {
 
   public setPaused(paused: boolean): void {
     this.pauseModalEl.classList.toggle('hidden', !paused);
+  }
+
+  public setActionWhisper(text: string | null): void {
+    if (!text) {
+      this.actionWhisperEl.classList.remove('visible');
+      return;
+    }
+    if (this.actionWhisperEl.textContent !== text) {
+      this.actionWhisperEl.textContent = text;
+    }
+    this.actionWhisperEl.classList.add('visible');
   }
 
   public flashActWhisper(text: string): void {
@@ -391,6 +410,7 @@ export class OverlayUI {
     this.pauseBtnEl.classList.add('hidden');
     this.setArenaClock(null);
     this.clearBubbles();
+    this.setActionWhisper(null);
     this.creditsEl.classList.toggle('instant', instantCut);
     this.creditsEl.classList.add('visible');
     this.creditsContentEl.classList.remove('shown');
@@ -435,6 +455,7 @@ export class OverlayUI {
       el.remove();
     }
     this.bubbleNodes.clear();
+    this.setActionWhisper(null);
   }
 
   public updateDebugMeta(info: {

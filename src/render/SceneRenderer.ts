@@ -7,7 +7,7 @@ import type { GameConfig } from '../config';
 import type { Act3State } from '../core/act3';
 import type { Act4FinaleState } from '../core/act4';
 import { getClippedConeVertices } from '../core/gaze';
-import type { Segment } from '../core/geometry';
+import { dist, type Segment } from '../core/geometry';
 import type { LevelBlueprint } from '../core/levels';
 import type {
   AccessibilitySettings,
@@ -39,12 +39,12 @@ interface ConeMeshEntry {
 }
 
 /**
- * Three.js True 3D Cinematic WebGL Renderer for 《别看我》.
- * - Low-angle third-person cinema framing (46 deg lens) with dynamic stealth camera dip
- * - Act-specific golden-sunset / warm-party / sterile-cold / blue-hour twilight film lighting
- * - Real wall-occluded raycast red gaze cones: BOTH ground scanline projection (D-015) AND 3D volumetric air beams
- * - Gently swaying window curtains, slanted volumetric god-rays, articulated 3D student rigs
- * - Restrained ACES filmic tone mapping + UnrealBloomPass + custom Vignette/Warmth/Underwater/Grain post-pass
+ * Three.js High-Angle Monochrome Chiaroscuro Diorama Renderer for 《别看我》 (v0.4):
+ * - High-angle tactical diorama lens (37 deg FOV, ~57 deg pitch) so every gaze cone,
+ *   desk/pillar shadow dead-zone, request box, and door guide is 100% readable at a glance
+ * - Stark monochrome silver/graphite lighting where ONLY Crimson Gaze & Warm-Gold Light carry color
+ * - Real wall & desk-occluded raycast red gaze cones (D-015 diagonal scanlines + volumetric sheet)
+ * - Target resonance rings when charging Light within `LIGHT_BURST_RADIUS`
  */
 export class SceneRenderer {
   public readonly renderer: THREE.WebGLRenderer;
@@ -65,14 +65,14 @@ export class SceneRenderer {
   private npcRigs = new Map<string, CharacterRig>();
   private coneMeshes = new Map<string, ConeMeshEntry>();
 
-  private cameraTarget = new THREE.Vector3(0, 1.15, 0);
-  private currentCamOffset = new THREE.Vector3(0, 3.6, 6.4);
+  private cameraTarget = new THREE.Vector3(0, 0.85, 0);
+  private currentCamOffset = new THREE.Vector3(0, 8.6, 5.6);
   private stealthTintSmooth = 0;
   private redVignetteSmooth = 0;
+  private chargeTensionSmooth = 0;
   private coldGradeSmooth = 0;
-  private warmGradeSmooth = 0.8;
   private hapticPulse = 0;
-  private keyOffset = new THREE.Vector3(-11, 10, 4);
+  private keyOffset = new THREE.Vector3(-11, 13, 5);
   private config: GameConfig;
   private container: HTMLElement;
 
@@ -83,58 +83,57 @@ export class SceneRenderer {
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true, // ensures clean automated screenshot verification
+      preserveDrawingBuffer: true,
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(container.clientWidth || 1280, container.clientHeight || 720);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 1.08;
     container.appendChild(this.renderer.domElement);
 
-    this.scene.background = new THREE.Color(0x1b1920);
-    this.scene.fog = new THREE.FogExp2(0x1b1920, 0.013);
+    this.scene.background = new THREE.Color(0x0d0f14);
+    this.scene.fog = new THREE.FogExp2(0x0e1015, 0.009);
 
     const aspect = (container.clientWidth || 1280) / (container.clientHeight || 720);
-    this.camera = new THREE.PerspectiveCamera(46, aspect, 0.18, 95);
-    this.camera.position.set(0, 4.6, 6.6);
-    this.camera.lookAt(0, 1.15, 0);
+    // Crisp 37-deg diorama telephoto lens minimizes perspective distortion and keeps spatial stealth clear
+    this.camera = new THREE.PerspectiveCamera(37, aspect, 0.2, 110);
+    this.camera.position.set(0, 9.4, 5.6);
+    this.camera.lookAt(0, 0.85, 0);
 
-    // Three-point warm-vs-cool cinema lighting rig
-    this.ambientLight = new THREE.AmbientLight(0xf0dcc6, 0.78);
+    this.ambientLight = new THREE.AmbientLight(0xd2d8e2, 0.88);
     this.scene.add(this.ambientLight);
 
-    this.fillLight = new THREE.HemisphereLight(0x8ca4c8, 0x3b3028, 0.76);
+    this.fillLight = new THREE.HemisphereLight(0xc4ccd8, 0x1d2028, 0.84);
     this.scene.add(this.fillLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xffcf96, 1.95);
-    this.keyLight.position.set(-11, 10, 4);
+    this.keyLight = new THREE.DirectionalLight(0xe8eef7, 1.95);
+    this.keyLight.position.set(-11, 13, 5);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(2048, 2048);
     this.keyLight.shadow.camera.near = 2;
-    this.keyLight.shadow.camera.far = 48;
-    const sc = 16;
+    this.keyLight.shadow.camera.far = 52;
+    const sc = 18;
     this.keyLight.shadow.camera.left = -sc;
     this.keyLight.shadow.camera.right = sc;
     this.keyLight.shadow.camera.top = sc;
     this.keyLight.shadow.camera.bottom = -sc;
     this.keyLight.shadow.bias = -0.00045;
-    this.keyLight.shadow.radius = 2.8;
+    this.keyLight.shadow.radius = 2.4;
     this.scene.add(this.keyLight);
 
     this.textures = loadSceneTexturePack();
     this.scene.add(this.worldGroup);
 
-    // Post-processing composer: Render -> Restrained Film Bloom -> Film Grade / Vignette / Underwater Pass
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(container.clientWidth || 1280, container.clientHeight || 720),
-      0.34,
-      0.52,
-      0.72
+      0.32,
+      0.48,
+      0.74
     );
     this.composer.addPass(this.bloomPass);
 
@@ -156,7 +155,7 @@ export class SceneRenderer {
     this.hapticPulse = Math.max(this.hapticPulse, strength);
   }
 
-  public snapCamera(worldPos: Vec2, targetY = 1.15, offset?: { y: number; z: number }): void {
+  public snapCamera(worldPos: Vec2, targetY = 0.85, offset?: { y: number; z: number }): void {
     const s = 1 / this.config.PX_PER_METER;
     this.cameraTarget.set(worldPos.x * s, targetY, worldPos.y * s);
     if (offset) {
@@ -170,80 +169,46 @@ export class SceneRenderer {
     this.clearLevel();
 
     const isCold = level.coldTint > 0.6;
-    const isWarmSunset =
-      level.actId === 'act1a' || level.actId === 'act1b' || level.actId === 'act3';
-    const isParty = level.actId === 'act2';
 
     if (isCold) {
-      // Act 3 Cold Room (D-017): stark sterile pale-blue conference room with crisp unclipped contrast
-      this.scene.background = new THREE.Color(0xcbd6e2);
-      this.scene.fog = new THREE.FogExp2(0xced9e5, 0.012);
-      this.ambientLight.color.setHex(0xe4f0fc);
-      this.ambientLight.intensity = 1.12;
-      this.fillLight.color.setHex(0xedf5fc);
-      this.fillLight.groundColor.setHex(0xa3b3c4);
+      // Act 3 Cold Room (D-017): stark sterile pale-ice fluorescent room
+      this.scene.background = new THREE.Color(0xcdd8e4);
+      this.scene.fog = new THREE.FogExp2(0xd0dbe7, 0.010);
+      this.ambientLight.color.setHex(0xe8f2fc);
+      this.ambientLight.intensity = 1.10;
+      this.fillLight.color.setHex(0xf0f6fc);
+      this.fillLight.groundColor.setHex(0xa6b4c4);
       this.fillLight.intensity = 0.78;
-      this.keyLight.color.setHex(0xebf4ff);
-      this.keyLight.intensity = 1.12;
-      this.keyOffset.set(-4, 14, 5);
-      this.bloomPass.strength = 0.14;
-      this.bloomPass.threshold = 0.84;
+      this.keyLight.color.setHex(0xedf5ff);
+      this.keyLight.intensity = 1.15;
+      this.keyOffset.set(-4, 15, 5);
+      this.bloomPass.strength = 0.16;
+      this.bloomPass.threshold = 0.82;
       this.renderer.toneMappingExposure = 0.96;
-    } else if (isWarmSunset) {
-      // Acts 1 & 3: nostalgic Makoto Shinkai golden-hour campus sunset vs cool dusk shadows
-      this.scene.background = new THREE.Color(0x231f2a);
-      this.scene.fog = new THREE.FogExp2(0x24202b, 0.011);
-      this.ambientLight.color.setHex(0xf5e2cc);
-      this.ambientLight.intensity = 1.08;
-      this.fillLight.color.setHex(0x9ab4d8);
-      this.fillLight.groundColor.setHex(0x544234);
-      this.fillLight.intensity = 1.05;
-      this.keyLight.color.setHex(0xffcf94);
-      this.keyLight.intensity = 2.25;
-      this.keyOffset.set(-12, 9.5, 4.2);
+    } else {
+      // Unified Stark Monochrome Chiaroscuro across Acts 1–4 (GDD Art Direction)
+      const isArena = level.actId === 'act4b';
+      this.scene.background = new THREE.Color(0x0c0e13);
+      this.scene.fog = new THREE.FogExp2(0x0d0f14, isArena ? 0.008 : 0.0095);
+      this.ambientLight.color.setHex(0xd8dfe9);
+      this.ambientLight.intensity = isArena ? 1.06 : 1.18;
+      this.fillLight.color.setHex(0xcfd7e4);
+      this.fillLight.groundColor.setHex(0x2f3440);
+      this.fillLight.intensity = 1.02;
+      this.keyLight.color.setHex(0xeaf0f8);
+      this.keyLight.intensity = isArena ? 1.92 : 2.12;
+      this.keyOffset.set(-11, 13.5, 5.2);
       this.bloomPass.strength = 0.34;
       this.bloomPass.threshold = 0.72;
-      this.renderer.toneMappingExposure = 1.18;
-    } else if (isParty) {
-      // Act 2: evening lounge warm Edison tungsten vs deep indigo window night
-      this.scene.background = new THREE.Color(0x171b28);
-      this.scene.fog = new THREE.FogExp2(0x181c2a, 0.012);
-      this.ambientLight.color.setHex(0xc8cfe6);
-      this.ambientLight.intensity = 0.92;
-      this.fillLight.color.setHex(0x768ec0);
-      this.fillLight.groundColor.setHex(0x47362e);
-      this.fillLight.intensity = 0.92;
-      this.keyLight.color.setHex(0xffc684);
-      this.keyLight.intensity = 1.6;
-      this.keyOffset.set(-8, 12, 5);
-      this.bloomPass.strength = 0.36;
-      this.bloomPass.threshold = 0.72;
-      this.renderer.toneMappingExposure = 1.16;
-    } else {
-      // Act 4A & 4B: tender blue-hour twilight graduation & monumental aged-oak finale
-      this.scene.background = new THREE.Color(0x151d30);
-      this.scene.fog = new THREE.FogExp2(0x161f33, 0.0105);
-      this.ambientLight.color.setHex(0xc2d4f2);
-      this.ambientLight.intensity = 1.02;
-      this.fillLight.color.setHex(0x8faee6);
-      this.fillLight.groundColor.setHex(0x32394c);
-      this.fillLight.intensity = 1.05;
-      this.keyLight.color.setHex(0xb4cef5);
-      this.keyLight.intensity = 1.78;
-      this.keyOffset.set(-10, 11.5, 6.2);
-      this.bloomPass.strength = 0.38;
-      this.bloomPass.threshold = 0.70;
-      this.renderer.toneMappingExposure = 1.18;
+      this.renderer.toneMappingExposure = 1.14;
     }
 
     this.arch = buildArchitecture(level, this.config.PX_PER_METER, this.textures);
     this.worldGroup.add(this.arch.root);
 
-    // Protagonist articulated 3D student rig
     this.playerRig = new CharacterRig('player');
     this.worldGroup.add(this.playerRig.group);
 
-    // NPC rigs & wall-occluded gaze cone meshes (both floor scanlines + 3D volumetric air beams)
     for (const npc of level.npcs) {
       if (!npc.invisibleBody) {
         const rig = new CharacterRig(npc.kind, {
@@ -279,9 +244,8 @@ export class SceneRenderer {
       }
     }
 
-    // Snap camera immediately to new room
     const s = 1 / this.config.PX_PER_METER;
-    this.cameraTarget.set(playerStart.x * s, 1.15, playerStart.y * s);
+    this.cameraTarget.set(playerStart.x * s, 0.85, playerStart.y * s);
     this.currentCamOffset.set(0, level.cameraOffset.y, level.cameraOffset.z);
     this.camera.position.copy(this.cameraTarget).add(this.currentCamOffset);
     this.camera.lookAt(this.cameraTarget);
@@ -303,10 +267,7 @@ export class SceneRenderer {
     this.scene.add(this.worldGroup);
   }
 
-  /**
-   * Project a 2D game world coordinate into screen pixels for diegetic micro-bubbles.
-   */
-  public projectWorldToScreen(worldPos: Vec2, heightM = 1.92): { x: number; y: number; visible: boolean } {
+  public projectWorldToScreen(worldPos: Vec2, heightM = 1.96): { x: number; y: number; visible: boolean } {
     const s = 1 / this.config.PX_PER_METER;
     const v = new THREE.Vector3(worldPos.x * s, heightM, worldPos.y * s);
     v.project(this.camera);
@@ -331,6 +292,7 @@ export class SceneRenderer {
     cameraFocusOverride: Vec2 | null;
     cameraTargetY?: number;
     cameraZoomOverride: { y: number; z: number } | null;
+    glanceWorldAngle?: number | null;
     trauma: number;
     fadeBlack: number;
     time: number;
@@ -339,7 +301,7 @@ export class SceneRenderer {
     const s = 1 / this.config.PX_PER_METER;
     const { level, player, npcs, occluders, act3, act4, settings, time, dt } = params;
 
-    // 1. Update protagonist articulated 3D rig + diegetic 3D charge/exposure/stealth ground signifiers
+    // 1. Update protagonist monochrome silhouette + diegetic world-space gameplay rings
     if (this.playerRig) {
       const box = level.boxes.find((b) => b.id === player.carryingBoxId);
       const exposureFrac = Math.min(
@@ -365,13 +327,14 @@ export class SceneRenderer {
         carryingBox: Boolean(box),
         carryingHeavy: Boolean(box?.heavy),
         squeezingGap: player.squeezingGap,
+        glanceWorldAngle: params.glanceWorldAngle,
         colorblind: settings.colorblindDualChannel,
         time,
         dt,
       });
     }
 
-    // 2. Update NPCs & wall-occluded raycast gaze cones (floor + 3D volumetric curtain)
+    // 2. Update NPCs & wall/desk-occluded crimson gaze cones
     for (const npc of npcs) {
       const rig = this.npcRigs.get(npc.id);
       if (rig) {
@@ -409,10 +372,9 @@ export class SceneRenderer {
             npc.cone.origin,
             verts,
             s,
-            npc.invisibleBody ? 2.15 : 1.38
+            npc.invisibleBody ? 2.15 : 1.36
           );
 
-          // Fade arena cones softly during final window exhaustion / reveal
           let op = 1.0;
           if (level.actId === 'act4b' && npc.id !== 'epilogue_far_gaze') {
             if (act4.phase === 'final_window') op = 0.28;
@@ -445,7 +407,7 @@ export class SceneRenderer {
       }
     }
 
-    // 3. Update Request Boxes, Node Visuals, Swaying Curtains, Sunbeams & Dynamic Doors
+    // 3. Update Request Boxes, Target Resonance, Swaying Curtains, Window Shafts & Dynamic Doors
     if (this.arch) {
       const inFinaleCinema =
         level.actId === 'act4b' &&
@@ -459,53 +421,70 @@ export class SceneRenderer {
         gm.visible = !inFinaleCinema;
       }
 
-      // Gently sway sheer curtains in the evening campus breeze
       for (const curtain of this.arch.curtains) {
         const phase = (curtain.userData.phase as number) || 0;
-        curtain.rotation.z = Math.sin(time * 1.1 + phase) * 0.065;
-        curtain.rotation.x = Math.cos(time * 0.78 + phase) * 0.045;
+        curtain.rotation.z = Math.sin(time * 0.95 + phase) * 0.055;
+        curtain.rotation.x = Math.cos(time * 0.7 + phase) * 0.04;
       }
-      // Drift dust motes in volumetric window god-rays
       for (const sm of this.arch.sunbeamMats) {
         sm.uniforms.uTime.value = time;
       }
 
+      const burstR = this.config.LIGHT_BURST_RADIUS;
+
       for (const box of level.boxes) {
         const bv = this.arch.boxVisuals.get(box.id);
         if (!bv) continue;
-        bv.group.visible = box.state === 'waiting';
+        const waiting = box.state === 'waiting';
+        bv.group.visible = waiting;
+        bv.trailLine.visible = waiting || box.state === 'carried';
         bv.group.position.set(box.pos.x * s, 0, box.pos.y * s);
-        bv.dashedRing.rotation.y = time * 0.25;
-        bv.dropMarker.visible = box.state === 'waiting' || box.state === 'carried';
-        // Brightly pulse vertical cool delivery beacon while player is carrying the parcel!
+        bv.dashedRing.rotation.y = time * 0.28;
+
+        // Resonate dashed wireframe if player is charging Light within push/reject reach!
+        const inPushReach = waiting && dist(player.pos, box.pos) <= burstR;
+        const chargeRes = inPushReach ? player.lightCharge : 0;
+        bv.dashedRing.scale.setScalar(1 + chargeRes * 0.14);
+        bv.wireMat.color.setHex(chargeRes > 0.05 ? 0xffe4a8 : 0xe6f0fc);
+
+        bv.dropMarker.visible = waiting || box.state === 'carried';
         const targetBeacon =
-          box.state === 'carried' ? 0.34 + 0.14 * Math.sin(time * 4.2) : 0.07;
+          box.state === 'carried' ? 0.38 + 0.14 * Math.sin(time * 4.2) : 0.10;
         bv.dropBeaconMat.opacity += (targetBeacon - bv.dropBeaconMat.opacity) * Math.min(1, dt * 7);
       }
 
       for (const node of level.nodes) {
         const nv = this.arch.nodeVisuals.get(node.id);
         if (!nv) continue;
-        const pulse = 0.78 + 0.22 * Math.sin(time * 2.6);
-        nv.ringMat.opacity = node.active && !node.completed && !inFinaleCinema ? 0.42 * pulse : 0.0;
+        const pulse = 0.80 + 0.20 * Math.sin(time * 2.6);
+        const inReach = dist(player.pos, node.pos) <= Math.max(node.radius, burstR);
+        const resonance = inReach && player.lightCharge > 0.02 ? player.lightCharge : 0;
+
+        nv.ringMesh.scale.setScalar(1 + resonance * 0.18);
+        nv.ringMat.opacity =
+          node.active && !node.completed && !inFinaleCinema
+            ? Math.min(0.95, 0.48 * pulse + resonance * 0.45)
+            : 0.0;
+
         if (node.kind === 'tutorial_lamp') {
-          const targetEmissive = node.completed ? 2.9 : 0.55 + 0.22 * pulse;
+          const targetEmissive = node.completed
+            ? 3.1
+            : 0.68 + 0.22 * pulse + resonance * 1.4;
           nv.coreMat.emissiveIntensity +=
             (targetEmissive - nv.coreMat.emissiveIntensity) * Math.min(1, dt * 6);
           if (nv.pointLight) {
-            const targetInt = node.completed ? 4.4 : 0.85 * pulse;
+            const targetInt = node.completed ? 4.8 : 1.05 * pulse + resonance * 1.8;
             nv.pointLight.intensity += (targetInt - nv.pointLight.intensity) * Math.min(1, dt * 5);
           }
         } else if (node.kind === 'act_exit_door') {
-          nv.coreMat.emissiveIntensity = node.active ? 2.1 * pulse : 0.0;
-          if (nv.pointLight) nv.pointLight.intensity = node.active ? 3.2 : 0;
-          // Physically swing the 3D wooden exit door open and pour golden floor light out!
+          nv.coreMat.emissiveIntensity = node.active ? 2.2 * pulse : 0.0;
+          if (nv.pointLight) nv.pointLight.intensity = node.active ? 3.4 : 0;
           if (nv.doorPivot) {
             const targetRot = node.active ? -Math.PI * 0.48 : 0;
             nv.doorPivot.rotation.y += (targetRot - nv.doorPivot.rotation.y) * Math.min(1, dt * 4.5);
           }
           if (nv.doorSpillMat) {
-            const targetSpill = node.active ? 0.78 * pulse : 0.0;
+            const targetSpill = node.active ? 0.82 * pulse : 0.0;
             nv.doorSpillMat.opacity += (targetSpill - nv.doorSpillMat.opacity) * Math.min(1, dt * 5.0);
           }
         } else if (
@@ -513,8 +492,7 @@ export class SceneRenderer {
           act4.phase === 'final_window' &&
           act4.doorInhalePulse > 0
         ) {
-          // Subtle expectant inhale ring at 00:01 without text
-          nv.ringMat.opacity = 0.24 * act4.doorInhalePulse;
+          nv.ringMat.opacity = 0.28 * act4.doorInhalePulse + resonance * 0.45;
         }
       }
 
@@ -528,15 +506,14 @@ export class SceneRenderer {
           door.leafB.position.z = halfGap + leafHalfW;
           door.slitGlow.scale.y = Math.max(0.01, act3.doorOpenFraction);
           (door.slitGlow.material as THREE.MeshBasicMaterial).opacity =
-            0.08 + 0.78 * act3.doorOpenFraction;
-          door.slitLight.intensity = 3.6 * act3.doorOpenFraction;
+            act3.doorOpenFraction <= 0.005 ? 0 : 0.12 + 0.82 * act3.doorOpenFraction;
+          door.slitLight.intensity = 4.2 * act3.doorOpenFraction;
         } else if (door.kind === 'cold_closing' && door.leafB) {
           const halfGap = door.baseWidthM * 0.46 * act3.coldRoomDoorSlitFraction;
           const leafHalfW = door.baseWidthM * 0.26;
           door.leafA.position.x = -(halfGap + leafHalfW);
           door.leafB.position.x = halfGap + leafHalfW;
         } else if (door.kind === 'finale_monument' && door.crackGroups) {
-          // D-004: 100% hidden until revealing_cracks!
           const showCracks =
             act4.phase === 'revealing_cracks' ||
             act4.phase === 'opening_door' ||
@@ -562,7 +539,7 @@ export class SceneRenderer {
             const lit = litSlotIndices.has(slotIdx);
             cg.group.visible = lit;
             if (lit) {
-              const targetEmissive = act4.phase === 'revealing_cracks' ? 3.0 : 1.85;
+              const targetEmissive = act4.phase === 'revealing_cracks' ? 3.2 : 1.95;
               for (const mat of cg.materials) {
                 mat.opacity = Math.min(1, mat.opacity + dt * 9.0);
                 mat.emissiveIntensity +=
@@ -571,22 +548,20 @@ export class SceneRenderer {
             }
           });
 
-          // Warm golden light spilling subtly beneath the threshold as cracks awaken!
           if (door.bottomCrackGlow) {
             const crackFrac = showCracks
               ? Math.min(1, act4.revealedCrackIndices.length / Math.max(1, params.crackLog.length))
               : 0;
             const targetGlow =
               act4.phase === 'revealing_cracks'
-                ? 0.42 * crackFrac
+                ? 0.48 * crackFrac
                 : act4.phase === 'opening_door' || act4.phase === 'walking_through'
-                  ? 0.65 * Math.max(crackFrac, act4.doorOpenProgress)
+                  ? 0.68 * Math.max(crackFrac, act4.doorOpenProgress)
                   : 0;
             door.bottomCrackGlow.opacity +=
               (targetGlow - door.bottomCrackGlow.opacity) * Math.min(1, dt * 6.0);
           }
 
-          // Door hinge swing angle (narrow ~26 deg vs full ~95 deg)
           const targetAngle =
             act4.doorMode === 'full'
               ? -Math.PI * 0.53 * act4.doorOpenProgress
@@ -598,39 +573,38 @@ export class SceneRenderer {
           if (door.slitLight) {
             door.slitLight.intensity =
               act4.phase === 'revealing_cracks'
-                ? 0.85 * Math.min(1, act4.revealedCrackIndices.length / 5)
+                ? 0.95 * Math.min(1, act4.revealedCrackIndices.length / 5)
                 : act4.phase === 'opening_door' ||
                     act4.phase === 'walking_through' ||
                     act4.phase === 'epilogue_corridor'
-                  ? (act4.doorMode === 'full' ? 3.2 : 1.7) * act4.doorOpenProgress
+                  ? (act4.doorMode === 'full' ? 3.5 : 1.8) * act4.doorOpenProgress
                   : 0;
           }
         }
       }
 
-      // 5. Gently drift atmospheric dust motes
       const posAttr = this.arch.dustPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < posAttr.count; i++) {
-        const y = posAttr.getY(i) + Math.sin(time * 0.5 + i) * dt * 0.04;
-        const x = posAttr.getX(i) + Math.cos(time * 0.35 + i * 0.7) * dt * 0.03;
-        posAttr.setXYZ(i, x, y > 3.1 ? 0.25 : y, posAttr.getZ(i));
+        const y = posAttr.getY(i) + Math.sin(time * 0.45 + i) * dt * 0.035;
+        const x = posAttr.getX(i) + Math.cos(time * 0.3 + i * 0.7) * dt * 0.025;
+        posAttr.setXYZ(i, x, y > 3.0 ? 0.25 : y, posAttr.getZ(i));
       }
       posAttr.needsUpdate = true;
     }
 
-    // 6. Smooth Damped Low-Angle 3D Cinema Camera + Stealth Cocoon Dip + trauma^2 shake
+    // 5. High-Angle Diorama Camera + Stealth Cocoon Dip + trauma^2 Shake
     const inFreeFollow = !params.cameraFocusOverride && !params.cameraZoomOverride;
     const stealthDip = inFreeFollow && player.stealthed ? 1.0 : 0.0;
 
     const focusX = (params.cameraFocusOverride?.x ?? player.pos.x) * s;
     const focusZ = (params.cameraFocusOverride?.y ?? player.pos.y) * s;
-    const baseTargetY = params.cameraTargetY ?? (1.15 - stealthDip * 0.32);
+    const baseTargetY = params.cameraTargetY ?? (0.85 - stealthDip * 0.22);
     const desiredTarget = new THREE.Vector3(focusX, baseTargetY, focusZ);
-    this.cameraTarget.lerp(desiredTarget, Math.min(1, dt * 4.6));
+    this.cameraTarget.lerp(desiredTarget, Math.min(1, dt * 4.8));
 
-    const offY = (params.cameraZoomOverride?.y ?? level.cameraOffset.y) - stealthDip * 0.72;
-    const offZ = (params.cameraZoomOverride?.z ?? level.cameraOffset.z) - stealthDip * 0.82;
-    this.currentCamOffset.lerp(new THREE.Vector3(0, offY, offZ), Math.min(1, dt * 3.4));
+    const offY = (params.cameraZoomOverride?.y ?? level.cameraOffset.y) - stealthDip * 0.65;
+    const offZ = (params.cameraZoomOverride?.z ?? level.cameraOffset.z) - stealthDip * 0.48;
+    this.currentCamOffset.lerp(new THREE.Vector3(0, offY, offZ), Math.min(1, dt * 3.6));
 
     const shake = params.trauma * params.trauma * 0.22 * settings.shakeScale;
     const shakeX = shake > 0.0005 ? (Math.random() - 0.5) * 2 * shake : 0;
@@ -643,7 +617,6 @@ export class SceneRenderer {
     );
     this.camera.lookAt(this.cameraTarget);
 
-    // Keep shadow frustum gently centered around camera target for crisp shadows across large scenes
     this.keyLight.position.set(
       this.cameraTarget.x + this.keyOffset.x,
       this.keyOffset.y,
@@ -652,42 +625,39 @@ export class SceneRenderer {
     this.keyLight.target.position.copy(this.cameraTarget);
     this.keyLight.target.updateMatrixWorld();
 
-    // 7. Update Cinematic Post-Processing uniforms
+    // 6. Update Selective Noir Post-Processing Uniforms
     const targetStealth = player.stealthed ? 1 : 0;
     this.stealthTintSmooth += (targetStealth - this.stealthTintSmooth) * Math.min(1, dt * 11);
 
+    const targetChargeTension =
+      player.chargingLight || player.sputterPhase === 'rising' || player.sputterPhase === 'crackling'
+        ? Math.min(1, 0.35 + player.lightCharge * 0.65)
+        : 0;
+    this.chargeTensionSmooth +=
+      (targetChargeTension - this.chargeTensionSmooth) * Math.min(1, dt * 9);
+
     const targetRed =
       !player.stealthed && player.gazeCount > 0
-        ? Math.min(1, 0.42 + player.gazeCount * 0.24 + player.lightCharge * 0.25)
+        ? Math.min(1, 0.44 + player.gazeCount * 0.24 + player.lightCharge * 0.25)
         : player.rejectStaggerTimer > 0
           ? 0.85
           : 0;
     this.redVignetteSmooth += (targetRed - this.redVignetteSmooth) * Math.min(1, dt * 8);
 
-    const targetWarm =
-      level.actId === 'act1a' || level.actId === 'act1b' || level.actId === 'act3'
-        ? 1.0
-        : level.actId === 'act2'
-          ? 0.48
-          : 0.0;
-    this.warmGradeSmooth += (targetWarm - this.warmGradeSmooth) * Math.min(1, dt * 3.2);
     this.coldGradeSmooth += (level.coldTint - this.coldGradeSmooth) * Math.min(1, dt * 3.5);
     this.hapticPulse = Math.max(0, this.hapticPulse - dt * 2.6);
 
     this.postPass.uniforms.uTime.value = time;
     this.postPass.uniforms.uRedVignette.value = this.redVignetteSmooth;
+    this.postPass.uniforms.uChargeTension.value = this.chargeTensionSmooth;
     this.postPass.uniforms.uStealthTint.value = this.stealthTintSmooth;
     this.postPass.uniforms.uColdGrade.value = this.coldGradeSmooth;
-    this.postPass.uniforms.uWarmGrade.value = this.warmGradeSmooth;
     this.postPass.uniforms.uHapticPulse.value = settings.audioHapticPulse ? this.hapticPulse : 0;
     this.postPass.uniforms.uFadeBlack.value = params.fadeBlack;
 
     this.composer.render();
   }
 
-  /**
-   * Rebuild floor fan BufferGeometry directly from wall-occluded 2D visibility polygon (ZERO wall bleed!).
-   */
   private updateConeGeometry(
     geo: THREE.BufferGeometry,
     origin: Vec2,
@@ -723,10 +693,6 @@ export class SceneRenderer {
     geo.computeVertexNormals();
   }
 
-  /**
-   * Build 3D wall-clipped volumetric crimson light beam sloping from NPC eye height
-   * down to the exact raycast-occluded floor boundary (ZERO wall penetration!).
-   */
   private updateVolumetricConeGeometry(
     geo: THREE.BufferGeometry,
     origin: Vec2,
@@ -738,7 +704,6 @@ export class SceneRenderer {
     if (count < 2) return;
 
     const triCount = count - 1;
-    // Upper sloped air beam fan + two crisp outer boundary side sheets (first & last ray)
     const totalTris = triCount + 2;
     const positions = new Float32Array(totalTris * 9);
     const uvs = new Float32Array(totalTris * 6);
@@ -772,7 +737,6 @@ export class SceneRenderer {
       uvs[uBase + 5] = 1.0;
     }
 
-    // Two subtle vertical side fins along the left & right edges of the cone for 3D depth
     const edgeVerts = [polygon[0], polygon[count - 1]];
     for (let k = 0; k < 2; k++) {
       const v = edgeVerts[k];

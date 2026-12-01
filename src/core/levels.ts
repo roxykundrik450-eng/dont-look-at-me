@@ -181,11 +181,11 @@ export function buildLevel(
           blocksGaze: false,
           accent: 'warm_trim',
         },
-        // Two calm rows of empty student desks
-        { id: 'a1a_d1', kind: 'desk', rect: { x: -240, y: -55, w: 130, h: 44 }, height: 0.78, blocksMovement: true, blocksGaze: false },
-        { id: 'a1a_d2', kind: 'desk', rect: { x: 110, y: -55, w: 130, h: 44 }, height: 0.78, blocksMovement: true, blocksGaze: false },
-        { id: 'a1a_d3', kind: 'desk', rect: { x: -240, y: 65, w: 130, h: 44 }, height: 0.78, blocksMovement: true, blocksGaze: false },
-        { id: 'a1a_d4', kind: 'desk', rect: { x: 110, y: 65, w: 130, h: 44 }, height: 0.78, blocksMovement: true, blocksGaze: false },
+        // Two calm rows of empty student desks (real cover geometry per gaze-and-requests L10)
+        { id: 'a1a_d1', kind: 'desk', rect: { x: -240, y: -55, w: 130, h: 44 }, height: 0.78, blocksMovement: true, blocksGaze: true },
+        { id: 'a1a_d2', kind: 'desk', rect: { x: 110, y: -55, w: 130, h: 44 }, height: 0.78, blocksMovement: true, blocksGaze: true },
+        { id: 'a1a_d3', kind: 'desk', rect: { x: -240, y: 65, w: 130, h: 44 }, height: 0.78, blocksMovement: true, blocksGaze: true },
+        { id: 'a1a_d4', kind: 'desk', rect: { x: 110, y: 65, w: 130, h: 44 }, height: 0.78, blocksMovement: true, blocksGaze: true },
       ];
 
       return {
@@ -219,14 +219,14 @@ export function buildLevel(
           },
         ],
         guides: [
-          { from: { x: 0, y: 150 }, to: { x: 0, y: -115 }, color: 'warm', opacity: 0.35 },
-          { from: { x: 15, y: -125 }, to: { x: 280, y: -232 }, color: 'warm', opacity: 0.22 },
+          { from: { x: 0, y: 150 }, to: { x: 0, y: -115 }, color: 'warm', opacity: 0.42 },
+          { from: { x: 15, y: -125 }, to: { x: 280, y: -232 }, color: 'warm', opacity: 0.28 },
         ],
         windowShafts: [
           { x: -210, y: -90, w: 280, h: 95, angle: 0.16 },
           { x: -210, y: 70, w: 280, h: 95, angle: 0.16 },
         ],
-        cameraOffset: { y: 3.35, z: 6.6 },
+        cameraOffset: { y: 7.8, z: 5.2 },
       };
     }
 
@@ -234,20 +234,20 @@ export function buildLevel(
       // Act 1B: Lecture Hall & Corridor — Stealth + small classmate box (0.85x) + TA brush + opt + Teacher roll call
       const bounds: Rect = { x: -490, y: -380, w: 980, h: 720 };
       const props: ArchProp[] = [
-        ...makeBoundsWalls(bounds, 'a1b', 2.8),
-        // Corridor-to-lecture waist-high divider wall with wide middle passage (blocks gaze, preserves low-angle 3D sightline!)
-        { id: 'a1b_div_l', kind: 'wall', rect: { x: -490, y: -20, w: 340, h: 26 }, height: 1.45, blocksMovement: true, blocksGaze: true },
-        { id: 'a1b_div_r', kind: 'wall', rect: { x: 150, y: -20, w: 340, h: 26 }, height: 1.45, blocksMovement: true, blocksGaze: true },
+        ...makeBoundsWalls(bounds, 'a1b', 2.6),
+        // Corridor-to-lecture waist-high divider wall with wide middle passage
+        { id: 'a1b_div_l', kind: 'wall', rect: { x: -490, y: -20, w: 340, h: 26 }, height: 1.35, blocksMovement: true, blocksGaze: true },
+        { id: 'a1b_div_r', kind: 'wall', rect: { x: 150, y: -20, w: 340, h: 26 }, height: 1.35, blocksMovement: true, blocksGaze: true },
         // Architectural pillars in corridor (real gaze cover!)
-        { id: 'a1b_pil_1', kind: 'pillar', rect: { x: -165, y: 145, w: 54, h: 54 }, height: 2.6, blocksMovement: true, blocksGaze: true },
-        { id: 'a1b_pil_2', kind: 'pillar', rect: { x: 135, y: 145, w: 54, h: 54 }, height: 2.6, blocksMovement: true, blocksGaze: true },
+        { id: 'a1b_pil_1', kind: 'pillar', rect: { x: -165, y: 155, w: 52, h: 52 }, height: 2.35, blocksMovement: true, blocksGaze: true },
+        { id: 'a1b_pil_2', kind: 'pillar', rect: { x: 135, y: 155, w: 52, h: 52 }, height: 2.35, blocksMovement: true, blocksGaze: true },
         // Drop-off desk for classmate small request box
         { id: 'a1b_drop_desk', kind: 'desk', rect: { x: -445, y: 40, w: 92, h: 48 }, height: 0.85, blocksMovement: true, blocksGaze: false },
-        // Lecture hall tiered desks
-        { id: 'a1b_lec_1', kind: 'bench', rect: { x: -340, y: -120, w: 220, h: 36 }, height: 0.82, blocksMovement: true, blocksGaze: false },
-        { id: 'a1b_lec_2', kind: 'bench', rect: { x: 120, y: -120, w: 220, h: 36 }, height: 0.82, blocksMovement: true, blocksGaze: false },
-        { id: 'a1b_lec_3', kind: 'bench', rect: { x: -340, y: -220, w: 220, h: 36 }, height: 0.82, blocksMovement: true, blocksGaze: false },
-        { id: 'a1b_lec_4', kind: 'bench', rect: { x: 120, y: -220, w: 220, h: 36 }, height: 0.82, blocksMovement: true, blocksGaze: false },
+        // Lecture hall tiered desks (blocksGaze: true per design.md L10 so desks create real stealth pockets!)
+        { id: 'a1b_lec_1', kind: 'bench', rect: { x: -340, y: -120, w: 215, h: 36 }, height: 0.82, blocksMovement: true, blocksGaze: true },
+        { id: 'a1b_lec_2', kind: 'bench', rect: { x: 125, y: -120, w: 215, h: 36 }, height: 0.82, blocksMovement: true, blocksGaze: true },
+        { id: 'a1b_lec_3', kind: 'bench', rect: { x: -340, y: -220, w: 215, h: 36 }, height: 0.82, blocksMovement: true, blocksGaze: true },
+        { id: 'a1b_lec_4', kind: 'bench', rect: { x: 125, y: -220, w: 215, h: 36 }, height: 0.82, blocksMovement: true, blocksGaze: true },
         // Front lecturer podium
         { id: 'a1b_podium', kind: 'podium', rect: { x: -120, y: -345, w: 240, h: 46 }, height: 1.0, blocksMovement: true, blocksGaze: false, accent: 'warm_trim' },
       ];
@@ -296,26 +296,26 @@ export function buildLevel(
         {
           id: 'a1b_classmate',
           kind: 'crowd',
-          pos: { x: -255, y: 120 },
-          homePos: { x: -255, y: 120 },
+          pos: { x: -265, y: 118 },
+          homePos: { x: -265, y: 118 },
           facing: Math.PI * 0.35,
           cone: null,
           bubbleText: '顺手帮我递一下？',
           bubbleTimer: 99,
         },
-        // TA calmly brushing past along corridor (D-008: zero gaze, triggers stealth stutter + involuntary warm leak)
+        // TA calmly brushing past along open central corridor (D-008: zero gaze, triggers stealth stutter + warm leak)
         {
           id: 'ta_npc',
           kind: 'ta',
-          pos: { x: -120, y: 65 },
-          homePos: { x: -120, y: 65 },
+          pos: { x: -85, y: 68 },
+          homePos: { x: -85, y: 68 },
           facing: 0,
           cone: null,
           patrolPath: [
-            { x: -120, y: 65 },
-            { x: 185, y: 65 },
+            { x: -95, y: 68 },
+            { x: 195, y: 68 },
           ],
-          patrolSpeed: 54,
+          patrolSpeed: 52,
           patrolIndex: 1,
         },
         // Student near optional node (1 red cone — push-through feel!)
@@ -338,7 +338,7 @@ export function buildLevel(
             active: true,
           },
         },
-        // Teacher at podium — calm sweep until roll-call triggers
+        // Teacher at podium — calm sweep across lecture benches until roll-call triggers
         {
           id: 'a1b_teacher',
           kind: 'teacher',
@@ -349,9 +349,9 @@ export function buildLevel(
             origin: { x: 0, y: -285 },
             baseAngle: Math.PI / 2,
             angle: Math.PI / 2,
-            fovRad: fov * 1.15,
-            range: 310,
-            sweepAmplitude: 0.52,
+            fovRad: fov * 1.18,
+            range: 320,
+            sweepAmplitude: 0.56,
             sweepSpeed: 0.65,
             sweepPhase: 0,
             locked: true,
@@ -364,9 +364,9 @@ export function buildLevel(
         {
           id: 'act1_small_box',
           ownerId: 'a1b_classmate',
-          pos: { x: -245, y: 162 },
-          homePos: { x: -245, y: 162 },
-          dropTarget: { x: -395, y: 105 },
+          pos: { x: -245, y: 168 },
+          homePos: { x: -245, y: 168 },
+          dropTarget: { x: -395, y: 108 },
           heavy: false,
           state: 'waiting',
           promptBubble: '顺手帮我递一下？',
@@ -396,14 +396,14 @@ export function buildLevel(
             kind: 'act1_opt',
             active: true,
             completed: false,
-            label: '递出纸条',
+            label: '递出答案纸条',
           },
           {
             id: 'act1_call',
             crackEventId: 'act1_call',
             sceneEchoTag: 'act1_classroom',
-            pos: { x: 0, y: -145 },
-            radius: 74,
+            pos: { x: 0, y: -150 },
+            radius: 118,
             kind: 'act1_call_zone',
             active: true,
             completed: false,
@@ -418,16 +418,16 @@ export function buildLevel(
           },
         ],
         guides: [
-          { from: { x: -360, y: 265 }, to: { x: 0, y: 265 }, color: 'warm', opacity: 0.24 },
-          { from: { x: 0, y: 265 }, to: { x: 0, y: -145 }, color: 'warm', opacity: 0.34 },
-          { from: { x: 0, y: -145 }, to: { x: 345, y: -362 }, color: 'warm', opacity: 0.18 },
-          { from: { x: -245, y: 162 }, to: { x: -395, y: 105 }, color: 'cool', opacity: 0.3 },
+          { from: { x: -360, y: 265 }, to: { x: 0, y: 265 }, color: 'warm', opacity: 0.30 },
+          { from: { x: 0, y: 265 }, to: { x: 0, y: -150 }, color: 'warm', opacity: 0.42 },
+          { from: { x: 0, y: -150 }, to: { x: 345, y: -362 }, color: 'warm', opacity: 0.24 },
+          { from: { x: -245, y: 168 }, to: { x: -395, y: 108 }, color: 'cool', opacity: 0.36 },
         ],
         windowShafts: [
           { x: -330, y: -165, w: 320, h: 110, angle: 0.14 },
           { x: -330, y: 195, w: 320, h: 110, angle: 0.14 },
         ],
-        cameraOffset: { y: 4.1, z: 7.0 },
+        cameraOffset: { y: 8.8, z: 5.6 },
       };
     }
 
@@ -435,18 +435,18 @@ export function buildLevel(
       // Act 2: Icebreaker Party — act2_opt safely teaches >=2 red cones breaking charge; then Stage 0.9s sputter (D-019)
       const bounds: Rect = { x: -480, y: -350, w: 960, h: 680 };
       const props: ArchProp[] = [
-        ...makeBoundsWalls(bounds, 'a2', 2.7),
-        // Lounge divider & snack tables (real cover!)
-        { id: 'a2_part_l', kind: 'wall', rect: { x: -260, y: 40, w: 120, h: 24 }, height: 1.9, blocksMovement: true, blocksGaze: true },
-        { id: 'a2_tab_1', kind: 'table', rect: { x: -120, y: 160, w: 115, h: 52 }, height: 0.82, blocksMovement: true, blocksGaze: false },
-        { id: 'a2_tab_2', kind: 'table', rect: { x: 185, y: -35, w: 100, h: 52 }, height: 0.82, blocksMovement: true, blocksGaze: false },
-        { id: 'a2_pillar_r', kind: 'pillar', rect: { x: 95, y: 135, w: 48, h: 48 }, height: 2.5, blocksMovement: true, blocksGaze: true },
+        ...makeBoundsWalls(bounds, 'a2', 2.6),
+        // Lounge divider & snack tables (blocksGaze: true for real spatial stealth cover!)
+        { id: 'a2_part_l', kind: 'wall', rect: { x: -260, y: 40, w: 120, h: 24 }, height: 1.75, blocksMovement: true, blocksGaze: true },
+        { id: 'a2_tab_1', kind: 'table', rect: { x: -125, y: 160, w: 115, h: 50 }, height: 0.84, blocksMovement: true, blocksGaze: true },
+        { id: 'a2_tab_2', kind: 'table', rect: { x: 185, y: -35, w: 100, h: 50 }, height: 0.84, blocksMovement: true, blocksGaze: true },
+        { id: 'a2_pillar_r', kind: 'pillar', rect: { x: 95, y: 135, w: 48, h: 48 }, height: 2.35, blocksMovement: true, blocksGaze: true },
         // Raised stage rim at top-center
         { id: 'a2_stage_back', kind: 'podium', rect: { x: -160, y: -315, w: 320, h: 36 }, height: 0.65, blocksMovement: true, blocksGaze: false, accent: 'warm_trim' },
       ];
 
       const npcs: NPCEntity[] = [
-        // Two nearby guests around act2_opt (x: 300, y: 175) — safely teach >=2 cones cross-locking & breaking charge (D-014)
+        // Two nearby guests around act2_opt (x: 300, y: 195) — safely teach >=2 cones cross-locking & breaking charge (D-014)
         {
           id: 'a2_opt_g1',
           kind: 'crowd',
@@ -543,13 +543,13 @@ export function buildLevel(
             active: true,
           },
         },
-        // TA sitting quietly by the window looking down at phone (D-008)
+        // TA sitting quietly by the west window looking down at phone (D-008)
         {
           id: 'ta_npc',
           kind: 'ta',
-          pos: { x: -355, y: -145 },
-          homePos: { x: -355, y: -145 },
-          facing: 0.35,
+          pos: { x: -345, y: -150 },
+          homePos: { x: -345, y: -150 },
+          facing: 0.38,
           cone: null,
           holdingPhone: true,
         },
@@ -583,7 +583,7 @@ export function buildLevel(
             crackEventId: 'act2_party',
             sceneEchoTag: 'act2_party',
             pos: { x: 0, y: -185 },
-            radius: 78,
+            radius: 92,
             kind: 'act2_stage_zone',
             active: true,
             completed: false,
@@ -598,30 +598,30 @@ export function buildLevel(
           },
         ],
         guides: [
-          { from: { x: -320, y: 235 }, to: { x: 0, y: 80 }, color: 'warm', opacity: 0.22 },
-          { from: { x: 0, y: 80 }, to: { x: 0, y: -185 }, color: 'warm', opacity: 0.32 },
+          { from: { x: -320, y: 235 }, to: { x: 0, y: 80 }, color: 'warm', opacity: 0.28 },
+          { from: { x: 0, y: 80 }, to: { x: 0, y: -185 }, color: 'warm', opacity: 0.38 },
         ],
         windowShafts: [
           { x: -340, y: -145, w: 220, h: 120, angle: 0.1 },
         ],
-        cameraOffset: { y: 4.0, z: 7.0 },
+        cameraOffset: { y: 8.6, z: 5.5 },
       };
     }
 
     case 'act3': {
       // Act 3: "你人真好" — Horizontal corridor: Opportunity Door narrowing on far EAST,
       // unavoidable choke-point mid-corridor with Roommate + 1 heavy request pointing STRICTLY WEST (D-012, D-016)
-      const bounds: Rect = { x: -560, y: -210, w: 1120, h: 420 };
+      const bounds: Rect = { x: -780, y: -210, w: 1420, h: 420 };
       const props: ArchProp[] = [
-        ...makeBoundsWalls(bounds, 'a3', 2.8),
-        // Physical choke-point pillars at x = +10 (impossible to bypass Roommate without choosing Help or Reject!)
-        { id: 'a3_choke_top', kind: 'wall', rect: { x: -16, y: -210, w: 46, h: 156 }, height: 2.5, blocksMovement: true, blocksGaze: true },
-        { id: 'a3_choke_bot', kind: 'wall', rect: { x: -16, y: 54, w: 46, h: 156 }, height: 1.05, blocksMovement: true, blocksGaze: true },
-        // Small cover alcoves along right sprint lane toward Opportunity Door
-        { id: 'a3_cov_1', kind: 'pillar', rect: { x: 205, y: -105, w: 44, h: 44 }, height: 2.5, blocksMovement: true, blocksGaze: true },
-        { id: 'a3_cov_2', kind: 'pillar', rect: { x: 355, y: 65, w: 44, h: 44 }, height: 2.5, blocksMovement: true, blocksGaze: true },
+        ...makeBoundsWalls(bounds, 'a3', 2.6),
+        // Physical choke-point pillars at x = -16 (impossible to bypass Roommate without choosing Help or Reject!)
+        { id: 'a3_choke_top', kind: 'wall', rect: { x: -16, y: -210, w: 46, h: 152 }, height: 2.35, blocksMovement: true, blocksGaze: true },
+        { id: 'a3_choke_bot', kind: 'wall', rect: { x: -16, y: 58, w: 46, h: 152 }, height: 0.90, blocksMovement: true, blocksGaze: true },
+        // Cover pillars along East sprint lane toward Opportunity Door
+        { id: 'a3_cov_1', kind: 'pillar', rect: { x: 215, y: -105, w: 46, h: 46 }, height: 2.35, blocksMovement: true, blocksGaze: true },
+        { id: 'a3_cov_2', kind: 'pillar', rect: { x: 405, y: 65, w: 46, h: 46 }, height: 2.35, blocksMovement: true, blocksGaze: true },
         // Downstairs office counter on far WEST (roommate drop-off)
-        { id: 'a3_office', kind: 'desk', rect: { x: -535, y: -60, w: 56, h: 120 }, height: 0.95, blocksMovement: true, blocksGaze: false },
+        { id: 'a3_office', kind: 'desk', rect: { x: -755, y: -65, w: 58, h: 130 }, height: 0.95, blocksMovement: true, blocksGaze: false },
       ];
 
       const npcs: NPCEntity[] = [
@@ -629,11 +629,11 @@ export function buildLevel(
         {
           id: 'roommate_npc',
           kind: 'roommate',
-          pos: { x: 52, y: -22 },
-          homePos: { x: 52, y: -22 },
+          pos: { x: 56, y: -24 },
+          homePos: { x: 56, y: -24 },
           facing: Math.PI,
           cone: {
-            origin: { x: 52, y: -22 },
+            origin: { x: 56, y: -24 },
             baseAngle: Math.PI,
             angle: Math.PI,
             fovRad: (42 * Math.PI) / 180,
@@ -651,15 +651,15 @@ export function buildLevel(
         {
           id: 'a3_gaze_1',
           kind: 'crowd',
-          pos: { x: 255, y: 150 },
-          homePos: { x: 255, y: 150 },
+          pos: { x: 265, y: 150 },
+          homePos: { x: 265, y: 150 },
           facing: -Math.PI / 2,
           cone: {
-            origin: { x: 255, y: 150 },
+            origin: { x: 265, y: 150 },
             baseAngle: -Math.PI / 2,
             angle: -Math.PI / 2,
             fovRad: fov,
-            range: 250,
+            range: 255,
             sweepAmplitude: 0.68,
             sweepSpeed: 1.05,
             sweepPhase: 0,
@@ -670,15 +670,15 @@ export function buildLevel(
         {
           id: 'a3_gaze_2',
           kind: 'crowd',
-          pos: { x: 385, y: -150 },
-          homePos: { x: 385, y: -150 },
+          pos: { x: 445, y: -150 },
+          homePos: { x: 445, y: -150 },
           facing: Math.PI / 2,
           cone: {
-            origin: { x: 385, y: -150 },
+            origin: { x: 445, y: -150 },
             baseAngle: Math.PI / 2,
             angle: Math.PI / 2,
             fovRad: fov,
-            range: 255,
+            range: 260,
             sweepAmplitude: 0.62,
             sweepSpeed: 1.15,
             sweepPhase: 1.9,
@@ -690,15 +690,15 @@ export function buildLevel(
         {
           id: 'a3_gaze_west',
           kind: 'crowd',
-          pos: { x: -290, y: -135 },
-          homePos: { x: -290, y: -135 },
+          pos: { x: -380, y: -135 },
+          homePos: { x: -380, y: -135 },
           facing: Math.PI / 2,
           cone: {
-            origin: { x: -290, y: -135 },
+            origin: { x: -380, y: -135 },
             baseAngle: Math.PI / 2,
             angle: Math.PI / 2,
             fovRad: fov,
-            range: 230,
+            range: 235,
             sweepAmplitude: 0.55,
             sweepSpeed: 0.85,
             sweepPhase: 0.7,
@@ -712,9 +712,9 @@ export function buildLevel(
         {
           id: 'act3_roommate_box',
           ownerId: 'roommate_npc',
-          pos: { x: 18, y: 6 },
-          homePos: { x: 18, y: 6 },
-          dropTarget: { x: -455, y: 0 }, // STRICTLY OPPOSITE to the East Opportunity Door!
+          pos: { x: 14, y: 10 },
+          homePos: { x: 14, y: 10 },
+          dropTarget: { x: -675, y: 0 }, // STRICTLY OPPOSITE to the East Opportunity Door!
           heavy: true,
           state: 'waiting',
           promptBubble: '帮我搬去楼下吧？',
@@ -727,8 +727,8 @@ export function buildLevel(
         actId: 'act3',
         title: '第三幕 · “你人真好”',
         bounds,
-        playerStart: { x: -135, y: 0 },
-        coldTint: 0.14,
+        playerStart: { x: -145, y: 0 },
+        coldTint: 0.12,
         ambientKind: 'corridor',
         stealthDisabledByDefault: false,
         props,
@@ -739,8 +739,8 @@ export function buildLevel(
             id: 'act3_door',
             crackEventId: 'act3_door',
             sceneEchoTag: 'act3_corridor',
-            pos: { x: 525, y: 0 },
-            radius: 72,
+            pos: { x: 605, y: 0 },
+            radius: 74,
             kind: 'act3_opportunity_door',
             active: true,
             completed: false,
@@ -748,18 +748,18 @@ export function buildLevel(
         ],
         guides: [
           // Clear warm floor guide pointing EAST to narrowing Opportunity Door
-          { from: { x: -115, y: 0 }, to: { x: 525, y: 0 }, color: 'warm', opacity: 0.42 },
+          { from: { x: -125, y: 0 }, to: { x: 605, y: 0 }, color: 'warm', opacity: 0.48 },
           // Clear cool floor guide pointing WEST (strictly opposite!) to Roommate's downstairs office
-          { from: { x: 15, y: 18 }, to: { x: -455, y: 18 }, color: 'cool', opacity: 0.36 },
+          { from: { x: 14, y: 20 }, to: { x: -675, y: 20 }, color: 'cool', opacity: 0.40 },
         ],
         windowShafts: [
-          { x: -240, y: 0, w: 120, h: 360, angle: 0.08 },
-          { x: 260, y: 0, w: 120, h: 360, angle: 0.08 },
+          { x: -340, y: 0, w: 120, h: 360, angle: 0.08 },
+          { x: 290, y: 0, w: 120, h: 360, angle: 0.08 },
         ],
-        cameraOffset: { y: 3.9, z: 7.0 },
+        cameraOffset: { y: 8.8, z: 5.6 },
         dynamicDoor: {
           kind: 'narrowing_opportunity',
-          x: 558,
+          x: 638,
           y: 0,
           width: 96,
           orientation: 'vertical',
@@ -772,7 +772,6 @@ export function buildLevel(
       const bounds: Rect = { x: -320, y: -230, w: 640, h: 460 };
       const props: ArchProp[] = [
         ...makeBoundsWalls(bounds, 'a3c', 2.25, undefined, { x: 0, w: 112 }),
-        // Long stark cold-white conference / interview table
         {
           id: 'a3c_table',
           kind: 'table',
@@ -782,14 +781,12 @@ export function buildLevel(
           blocksGaze: false,
           accent: 'cold',
         },
-        // Cold monitors along table
         { id: 'a3c_mon1', kind: 'terminal', rect: { x: -120, y: -96, w: 46, h: 18 }, height: 1.25, blocksMovement: false, blocksGaze: false, accent: 'cold' },
         { id: 'a3c_mon2', kind: 'terminal', rect: { x: 0, y: -96, w: 46, h: 18 }, height: 1.25, blocksMovement: false, blocksGaze: false, accent: 'cold' },
         { id: 'a3c_mon3', kind: 'terminal', rect: { x: 96, y: -96, w: 46, h: 18 }, height: 1.25, blocksMovement: false, blocksGaze: false, accent: 'cold' },
       ];
 
       const npcs: NPCEntity[] = [
-        // Indifferent interviewer casting a slow cold sweeping red gaze (zero welcome)
         {
           id: 'a3c_interviewer',
           kind: 'crowd',
@@ -810,7 +807,6 @@ export function buildLevel(
             indifferent: true,
           },
         },
-        // Roommate glimpsed walking away outside the closing south door slit during the first 0.55s!
         {
           id: 'a3c_roommate_outside',
           kind: 'roommate',
@@ -838,7 +834,7 @@ export function buildLevel(
         nodes: [],
         guides: [],
         windowShafts: [],
-        cameraOffset: { y: 5.0, z: 6.4 },
+        cameraOffset: { y: 5.2, z: 6.5 },
         dynamicDoor: {
           kind: 'cold_closing',
           x: 0,
@@ -853,10 +849,10 @@ export function buildLevel(
       // Act 4A: Graduation Corridor — Captain's <=3s stairwell trembling glimpse + Roommate bond + TA departure window
       const bounds: Rect = { x: -340, y: -440, w: 680, h: 780 };
       const props: ArchProp[] = [
-        ...makeBoundsWalls(bounds, 'a4a', 2.8, { x: 0, w: 120 }),
+        ...makeBoundsWalls(bounds, 'a4a', 2.6, { x: 0, w: 126 }),
         // Side stairwell railing alcove on bottom-left (Captain <=3s silhouette)
         { id: 'a4a_stair_wall', kind: 'stair_railing', rect: { x: -340, y: 80, w: 135, h: 18 }, height: 1.15, blocksMovement: true, blocksGaze: false },
-        { id: 'a4a_stair_pillar', kind: 'pillar', rect: { x: -205, y: 80, w: 28, h: 125 }, height: 2.6, blocksMovement: true, blocksGaze: false },
+        { id: 'a4a_stair_pillar', kind: 'pillar', rect: { x: -205, y: 80, w: 28, h: 125 }, height: 2.35, blocksMovement: true, blocksGaze: false },
         // Quiet hallway benches
         { id: 'a4a_bench_r', kind: 'bench', rect: { x: 245, y: -40, w: 58, h: 125 }, height: 0.65, blocksMovement: true, blocksGaze: false },
         { id: 'a4a_bench_l', kind: 'bench', rect: { x: -295, y: -210, w: 58, h: 125 }, height: 0.65, blocksMovement: true, blocksGaze: false },
@@ -870,7 +866,7 @@ export function buildLevel(
           kind: 'captain',
           pos: { x: -275, y: 155 },
           homePos: { x: -275, y: 155 },
-          facing: Math.PI * 1.15, // turned away
+          facing: Math.PI * 1.15,
           cone: null,
           cuppingLight: true,
         },
@@ -878,13 +874,13 @@ export function buildLevel(
         {
           id: 'roommate_act4',
           kind: 'roommate',
-          pos: isCooled ? { x: 265, y: 35 } : { x: 145, y: 35 },
-          homePos: isCooled ? { x: 265, y: 35 } : { x: 145, y: 35 },
-          facing: isCooled ? 0.2 : Math.PI,
+          pos: isCooled ? { x: 268, y: 35 } : { x: 135, y: 35 },
+          homePos: isCooled ? { x: 268, y: 35 } : { x: 135, y: 35 },
+          facing: isCooled ? 0.25 : Math.PI,
           cone: isCooled
             ? {
-                origin: { x: 265, y: 35 },
-                baseAngle: -0.35, // deliberately turned away
+                origin: { x: 268, y: 35 },
+                baseAngle: -0.35,
                 angle: -0.35,
                 fovRad: (38 * Math.PI) / 180,
                 range: 130,
@@ -898,7 +894,7 @@ export function buildLevel(
           bubbleText: isCooled ? undefined : '决赛加油',
           bubbleTimer: isCooled ? 0 : 99,
         },
-        // TA at corridor far north end, about to depart (D-008: leaves on their own schedule regardless!)
+        // TA silhouetted in silver-mist north archway, about to depart (D-008)
         {
           id: 'ta_npc',
           kind: 'ta',
@@ -927,7 +923,7 @@ export function buildLevel(
         title: '第四幕 · 走廊尽头',
         bounds,
         playerStart: { x: 0, y: 270 },
-        coldTint: 0.24,
+        coldTint: 0.16,
         ambientKind: 'corridor',
         stealthDisabledByDefault: false,
         props,
@@ -954,46 +950,41 @@ export function buildLevel(
           },
         ],
         guides: [
-          { from: { x: 0, y: 250 }, to: { x: 0, y: -255 }, color: 'warm', opacity: 0.22 },
-          { from: { x: 20, y: -335 }, to: { x: 295, y: -335 }, color: 'warm', opacity: 0.34 },
+          { from: { x: 0, y: 250 }, to: { x: 0, y: -255 }, color: 'warm', opacity: 0.28 },
+          { from: { x: 20, y: -335 }, to: { x: 295, y: -335 }, color: 'warm', opacity: 0.40 },
         ],
         windowShafts: [
           { x: -160, y: -120, w: 300, h: 110, angle: 0.12 },
           { x: -160, y: -310, w: 300, h: 110, angle: 0.12 },
         ],
-        cameraOffset: { y: 3.6, z: 6.6 },
+        cameraOffset: { y: 8.2, z: 5.4 },
       };
     }
 
     case 'act4b': {
       // Act 4B: 05:00 Arena Finale + Seamless Extended Epilogue Corridor (D-013, D-018)
-      // Arena occupies y: [-240, 320]; Monumental Final Door at y = -240;
-      // Seamless Extended Corridor runs y: [-1020, -240] right behind the door!
       const bounds: Rect = { x: -460, y: -860, w: 920, h: 1180 };
       const props: ArchProp[] = [
-        // Outer south wall
-        { id: 'a4b_south', kind: 'wall', rect: { x: -488, y: 320, w: 976, h: 28 }, height: 2.9, blocksMovement: true, blocksGaze: true },
-        // Arena west/east walls (y: -268 .. 320 — flush with monumental door divider!)
-        { id: 'a4b_west', kind: 'window_wall', rect: { x: -488, y: -268, w: 28, h: 588 }, height: 2.9, blocksMovement: true, blocksGaze: true },
-        { id: 'a4b_east', kind: 'wall', rect: { x: 460, y: -268, w: 28, h: 588 }, height: 2.9, blocksMovement: true, blocksGaze: true },
+        { id: 'a4b_south', kind: 'wall', rect: { x: -488, y: 320, w: 976, h: 28 }, height: 2.7, blocksMovement: true, blocksGaze: true },
+        { id: 'a4b_west', kind: 'window_wall', rect: { x: -488, y: -268, w: 28, h: 588 }, height: 2.7, blocksMovement: true, blocksGaze: true },
+        { id: 'a4b_east', kind: 'wall', rect: { x: 460, y: -268, w: 28, h: 588 }, height: 2.7, blocksMovement: true, blocksGaze: true },
         // Monumental Final Door Divider Wall at y = -240 (door opening x: [-70, +70])
-        { id: 'a4b_door_wall_l', kind: 'wall', rect: { x: -488, y: -268, w: 418, h: 28 }, height: 3.2, blocksMovement: true, blocksGaze: true },
-        { id: 'a4b_door_wall_r', kind: 'wall', rect: { x: 70, y: -268, w: 418, h: 28 }, height: 3.2, blocksMovement: true, blocksGaze: true },
+        { id: 'a4b_door_wall_l', kind: 'wall', rect: { x: -488, y: -268, w: 418, h: 28 }, height: 3.1, blocksMovement: true, blocksGaze: true },
+        { id: 'a4b_door_wall_r', kind: 'wall', rect: { x: 70, y: -268, w: 418, h: 28 }, height: 3.1, blocksMovement: true, blocksGaze: true },
         // Extended Epilogue Corridor Walls (seamless single-shot behind final door, y: -860 .. -268)
-        { id: 'a4b_epi_west', kind: 'window_wall', rect: { x: -230, y: -860, w: 28, h: 592 }, height: 3.2, blocksMovement: true, blocksGaze: true },
-        { id: 'a4b_epi_east', kind: 'wall', rect: { x: 202, y: -860, w: 28, h: 592 }, height: 3.2, blocksMovement: true, blocksGaze: true },
-        { id: 'a4b_epi_north', kind: 'wall', rect: { x: -230, y: -888, w: 460, h: 28 }, height: 3.6, blocksMovement: true, blocksGaze: true },
-        // Arena cover desks & side pillars (leaves central sightline straight to the monumental door!)
+        { id: 'a4b_epi_west', kind: 'window_wall', rect: { x: -230, y: -860, w: 28, h: 592 }, height: 3.1, blocksMovement: true, blocksGaze: true },
+        { id: 'a4b_epi_east', kind: 'wall', rect: { x: 202, y: -860, w: 28, h: 592 }, height: 3.1, blocksMovement: true, blocksGaze: true },
+        { id: 'a4b_epi_north', kind: 'wall', rect: { x: -230, y: -888, w: 460, h: 28 }, height: 3.5, blocksMovement: true, blocksGaze: true },
+        // Arena cover desks & side pillars
         { id: 'a4b_desk_l', kind: 'desk', rect: { x: -255, y: 55, w: 120, h: 46 }, height: 0.9, blocksMovement: true, blocksGaze: true },
         { id: 'a4b_desk_r', kind: 'desk', rect: { x: 135, y: 55, w: 120, h: 46 }, height: 0.9, blocksMovement: true, blocksGaze: true },
-        { id: 'a4b_pil_l', kind: 'pillar', rect: { x: -135, y: -65, w: 50, h: 50 }, height: 2.35, blocksMovement: true, blocksGaze: true },
-        { id: 'a4b_pil_r', kind: 'pillar', rect: { x: 85, y: -65, w: 50, h: 50 }, height: 2.35, blocksMovement: true, blocksGaze: true },
+        { id: 'a4b_pil_l', kind: 'pillar', rect: { x: -135, y: -65, w: 50, h: 50 }, height: 2.25, blocksMovement: true, blocksGaze: true },
+        { id: 'a4b_pil_r', kind: 'pillar', rect: { x: 85, y: -65, w: 50, h: 50 }, height: 2.25, blocksMovement: true, blocksGaze: true },
         // Captain's own competition terminal on east flank (pushing his own door!)
         { id: 'a4b_cap_term', kind: 'terminal', rect: { x: 350, y: -115, w: 72, h: 44 }, height: 1.15, blocksMovement: true, blocksGaze: false, accent: 'warm_trim' },
       ];
 
       const npcs: NPCEntity[] = [
-        // Captain intensely focused on his own terminal (not babysitting player!)
         {
           id: 'captain_arena',
           kind: 'captain',
@@ -1002,7 +993,6 @@ export function buildLevel(
           facing: -Math.PI / 2,
           cone: null,
         },
-        // Arena judges / spectators sweeping gazes across approach to Final Door
         {
           id: 'a4b_judge_l',
           kind: 'crowd',
@@ -1067,7 +1057,7 @@ export function buildLevel(
           pos: { x: 168, y: -690 },
           homePos: { x: 168, y: -690 },
           facing: Math.PI * 0.85,
-          invisibleBody: true, // pure architectural unseen gaze beam from distant door
+          invisibleBody: true,
           cone: {
             origin: { x: 168, y: -690 },
             baseAngle: Math.PI * 0.82,
@@ -1089,9 +1079,9 @@ export function buildLevel(
         title: '第四幕 · 最后五分钟',
         bounds,
         playerStart: { x: 0, y: 235 },
-        coldTint: 0.20,
+        coldTint: 0.14,
         ambientKind: 'arena',
-        stealthDisabledByDefault: true, // Arena forces facing red light directly!
+        stealthDisabledByDefault: true,
         props,
         npcs,
         boxes: [],
@@ -1106,14 +1096,14 @@ export function buildLevel(
           },
         ],
         guides: [
-          { from: { x: 0, y: 225 }, to: { x: 0, y: -225 }, color: 'warm', opacity: 0.28 },
+          { from: { x: 0, y: 225 }, to: { x: 0, y: -225 }, color: 'warm', opacity: 0.34 },
         ],
         windowShafts: [
           { x: -280, y: -60, w: 280, h: 120, angle: 0.14 },
           { x: -70, y: -475, w: 250, h: 125, angle: 0.1 },
           { x: -70, y: -690, w: 250, h: 125, angle: 0.1 },
         ],
-        cameraOffset: { y: 4.1, z: 7.2 },
+        cameraOffset: { y: 8.8, z: 5.6 },
         dynamicDoor: {
           kind: 'finale_monument',
           x: 0,

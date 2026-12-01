@@ -188,12 +188,11 @@ export class GameController {
         revealedCracks: [...this.act4.revealedCrackIndices],
       }),
       stepAct2SputterDemo: () => {
-        // Position protagonist cleanly onto Act 2 stage for inspection
         this.ui.hideTitle();
         this.started = true;
         this.loadAct('act2', 0.78);
         this.player.pos = { x: 0, y: -185 };
-        this.renderer.snapCamera({ x: -85, y: -155 }, 1.15, { y: 3.6, z: 7.2 });
+        this.renderer.snapCamera({ x: -85, y: -165 }, 0.85, { y: 6.8, z: 5.4 });
         this.activateAct2Stage();
         this.player.sputterPhase = 'rising';
         this.player.sputterTimer = 0.35;
@@ -204,20 +203,21 @@ export class GameController {
         this.started = true;
         this.ledger.seedForDebug(crackCount);
         this.loadAct('act4b', 0.2);
-        this.player.pos = { x: 0, y: -185 };
+        // Stand at threshold so protagonist silhouette frames cleanly below all 9 kintsugi fissures!
+        this.player.pos = { x: 0, y: -148 };
         startFinaleReveal(this.act4, this.ledger, this.config);
-        // Light all cracks for crisp visual inspection of the glowing door fractures!
         this.act4.revealTimer = 0.2;
         this.act4.revealedCrackIndices = this.act4.revealSchedule.map((s) => s.index);
         this.ui.setArenaClock(null);
         this.ui.setPauseButtonVisible(false);
         this.ui.clearActWhisper();
-        this.renderer.snapCamera({ x: 0, y: -254 }, 2.05, { y: -0.25, z: 6.4 });
+        this.ui.setActionWhisper(null);
+        this.renderer.snapCamera({ x: 0, y: -254 }, 1.92, { y: 0.45, z: 6.8 });
       },
       setPlayerPos: (x: number, y: number) => {
         this.player.pos.x = x;
         this.player.pos.y = y;
-        this.renderer.snapCamera(this.player.pos, 1.15);
+        this.renderer.snapCamera(this.player.pos, 0.85);
       },
       togglePause: () => this.togglePause(),
     };
@@ -248,7 +248,6 @@ export class GameController {
 
   private togglePause(): void {
     if (!this.started || this.creditsShown) return;
-    // Do not interrupt finale reveal or promptless epilogue
     if (
       this.level.actId === 'act4b' &&
       (this.act4.phase === 'revealing_cracks' ||
@@ -291,7 +290,8 @@ export class GameController {
       this.act3.coldRoomTimer = 0;
       this.loadAct('act3_cold', 0.78);
       this.ui.clearActWhisper();
-      this.renderer.snapCamera({ x: 0, y: 72 }, 0.9, { y: 5.0, z: 6.4 });
+      this.ui.setActionWhisper(null);
+      this.renderer.snapCamera({ x: 0, y: 74 }, 0.85, { y: 5.2, z: 6.5 });
       return;
     }
 
@@ -299,13 +299,14 @@ export class GameController {
       const count = Number(target.split('_')[1] || 6);
       this.ledger.seedForDebug(count);
       this.loadAct('act4b', 0.2);
-      this.player.pos = { x: 0, y: -185 };
+      this.player.pos = { x: 0, y: -148 };
       startFinaleReveal(this.act4, this.ledger, this.config);
       this.sound.cutToAbsoluteSilence();
       this.ui.setArenaClock(null);
       this.ui.setPauseButtonVisible(false);
       this.ui.clearActWhisper();
-      this.renderer.snapCamera({ x: 0, y: -254 }, 2.05, { y: -0.25, z: 6.4 });
+      this.ui.setActionWhisper(null);
+      this.renderer.snapCamera({ x: 0, y: -254 }, 1.92, { y: 0.45, z: 6.8 });
       return;
     }
 
@@ -322,7 +323,8 @@ export class GameController {
       this.ui.setArenaClock(null);
       this.ui.setPauseButtonVisible(false);
       this.ui.clearActWhisper();
-      this.renderer.snapCamera({ x: 0, y: -690 }, 1.25, { y: 1.1, z: 6.8 });
+      this.ui.setActionWhisper(null);
+      this.renderer.snapCamera({ x: 0, y: -690 }, 1.95, { y: 1.45, z: 7.4 });
       this.sound.setAmbient('empty_room');
       this.sound.startEpilogueBreeze();
       return;
@@ -359,7 +361,7 @@ export class GameController {
     this.act1CallActive = false;
     this.act2StageActive = false;
     this.act2ApplauseTimer = 0;
-    this.act3OpeningPanTimer = actId === 'act3' ? 1.8 : 0;
+    this.act3OpeningPanTimer = actId === 'act3' ? 1.6 : 0;
     this.act4CaptainGlimpseTimer = 0;
     this.act4CaptainGlimpseStarted = false;
     this.act4TaTimer = 0;
@@ -368,6 +370,14 @@ export class GameController {
 
     if (actId === 'act3') {
       this.act3 = createAct3State();
+      // D-012: Opportunity door is ALREADY narrowing on entry ("进场先让玩家亲眼看见远端机会门缝已经开始收窄"),
+      // calibrated so helping Roommate West & sprinting back East naturally misses by ~2-3s without rigged snap-shut!
+      this.act3.doorElapsed = Math.max(0, this.config.ACT3_DOOR_WINDOW - 11.6);
+      this.act3.doorOpenFraction = clamp(
+        1 - this.act3.doorElapsed / this.config.ACT3_DOOR_WINDOW,
+        0,
+        1
+      );
     } else if (actId === 'act4b') {
       this.act4 = createAct4FinaleState();
       this.player.lightPower = applyAct3OnlyDownLightCap(carryPower, this.config);
@@ -377,13 +387,12 @@ export class GameController {
     this.sound.stopEpilogueBreeze(0.04);
     this.sound.setAmbient(this.level.ambientKind);
 
-    // Restrained single-note felt piano breaths at pivotal atmosphere shifts (never melodramatic)
     if (actId === 'act1a') {
-      this.sound.playFeltPianoNote(62, 0.09, 3.2, 0.25); // D4 quiet afternoon room
+      this.sound.playFeltPianoNote(62, 0.09, 3.2, 0.25);
     } else if (actId === 'act3_cold') {
-      this.sound.playFeltPianoNote(57, 0.085, 3.4, 0.15); // A3 solitary hollow cold note
+      this.sound.playFeltPianoNote(57, 0.085, 3.4, 0.15);
     } else if (actId === 'act4a') {
-      this.sound.playFeltPianoInterval([55, 62], 0.08, 0.45, 3.6); // G3 -> D4 blue-hour dusk
+      this.sound.playFeltPianoInterval([55, 62], 0.08, 0.45, 3.6);
     }
 
     this.ui.clearBubbles();
@@ -681,6 +690,7 @@ export class GameController {
       gazeIntensity: gazeEval.closestIntensity,
       chargingLight: this.player.chargingLight,
       lightCharge: this.player.lightCharge,
+      act1CallMode: this.player.act1CallMode,
       moveSpeed: Math.hypot(this.player.vel.x, this.player.vel.y),
       squeezingGap: this.player.squeezingGap,
       inSilenceBeat: inSilence,
@@ -701,7 +711,6 @@ export class GameController {
   private stepRequestBoxes(): void {
     for (const box of this.level.boxes) {
       if (box.state === 'waiting') {
-        // Holding Stealth near box smoothly accepts & picks it up
         if (this.player.stealthed && !this.player.carryingBoxId && dist(this.player.pos, box.pos) <= 68) {
           box.state = 'carried';
           this.player.carryingBoxId = box.id;
@@ -712,7 +721,6 @@ export class GameController {
         box.pos.x = this.player.pos.x;
         box.pos.y = this.player.pos.y;
 
-        // Dropping stealth mid-carry gently resets box back home (gaze-and-requests Edge Case)
         if (!this.player.stealthed) {
           box.state = 'waiting';
           box.pos.x = box.homePos.x;
@@ -721,7 +729,6 @@ export class GameController {
           continue;
         }
 
-        // Delivered to drop zone!
         if (dist(this.player.pos, box.dropTarget) <= 56) {
           box.state = 'delivered';
           this.player.carryingBoxId = null;
@@ -764,8 +771,8 @@ export class GameController {
               owner.bubbleText = box.rejectBubble;
               owner.bubbleTimer = 3.2;
               owner.walkingAway = true;
-              owner.walkTarget = { x: -490, y: -40 };
-              owner.walkSpeed = 62;
+              owner.walkTarget = { x: -690, y: -40 };
+              owner.walkSpeed = 64;
               if (owner.cone) owner.cone.active = true;
             }
             this.pushBubble('rm_reject', { ...box.pos }, box.rejectBubble, 'sting', 3.2);
@@ -781,7 +788,8 @@ export class GameController {
     // 2. Check named interaction nodes in current act
     for (const node of this.level.nodes) {
       if (!node.active || node.completed) continue;
-      if (dist(this.player.pos, node.pos) > Math.max(node.radius, r)) continue;
+      const isActiveRollCall = node.kind === 'act1_call_zone' && this.act1CallActive;
+      if (!isActiveRollCall && dist(this.player.pos, node.pos) > Math.max(node.radius, r)) continue;
 
       if (node.kind === 'tutorial_lamp' && outcome === 'success') {
         node.completed = true;
@@ -844,7 +852,6 @@ export class GameController {
           node.completed = true;
           this.hitstopTimer = this.config.LIGHT_BURST_HITSTOP;
           this.sound.playBreakthroughChime(-2);
-          // Immediately step inside the D-017 4-second Cold White Room!
           this.loadAct('act3_cold', this.player.lightPower);
         } else {
           this.sound.playDoorShutClick();
@@ -859,7 +866,6 @@ export class GameController {
           this.hitstopTimer = this.config.LIGHT_BURST_HITSTOP;
           this.sound.playBreakthroughChime(2);
         }
-        // TA pauses half a beat, then calmly continues on their own departure path (D-008)
         const ta = this.level.npcs.find((n) => n.kind === 'ta');
         if (ta) {
           ta.bubbleText = '保重';
@@ -881,19 +887,21 @@ export class GameController {
             this.renderer.triggerHapticCornerPulse(0.4);
           }
           this.trauma = Math.min(1, this.trauma + 0.48);
-          // Mild bounce-back from locked monumental door
-          this.player.staggerTimer = 0.34;
+          this.player.staggerTimer = 0.42;
           this.player.staggerDir = { x: 0, y: 1 };
 
           if (attempt.action === 'fail_knock_1') {
-            // Re-pattern arena red gazes for Stage 2
             this.repatternArenaStage2();
           }
         } else if (attempt.action === 'trigger_reveal') {
+          // Step half a pace back to threshold so the camera frames all 9 glowing fissures cleanly!
+          this.player.pos = { x: 0, y: Math.max(this.player.pos.y, -152) };
+          this.player.facing = -Math.PI / 2;
           this.sound.cutToAbsoluteSilence();
           this.ui.setArenaClock(null);
           this.ui.setPauseButtonVisible(false);
           this.ui.clearActWhisper();
+          this.ui.setActionWhisper(null);
         }
         return;
       }
@@ -1025,7 +1033,7 @@ export class GameController {
     if (this.level.actId === 'act1b') {
       const callNode = this.level.nodes.find((n) => n.kind === 'act1_call_zone');
       if (callNode && !callNode.completed && !this.act1CallActive) {
-        if (dist(this.player.pos, callNode.pos) <= callNode.radius) {
+        if (dist(this.player.pos, callNode.pos) <= callNode.radius || this.player.pos.y <= -95) {
           this.act1CallActive = true;
           this.player.stealthDisabled = true;
           this.player.act1CallMode = true;
@@ -1089,7 +1097,7 @@ export class GameController {
         this.act3.outcome === 'pending' &&
         this.act3.roommateState === 'rejected' &&
         !this.act3.doorClosed &&
-        this.player.pos.x >= 505
+        this.player.pos.x >= 580
       ) {
         const res = attemptEnterAct3Door(this.act3, this.player.lightPower, this.config);
         this.commitCrackAndBuriedAudio('act3_door', res.entered ? 'success' : 'failed');
@@ -1125,9 +1133,14 @@ export class GameController {
         }
         if (this.act4CaptainGlimpseStarted) {
           this.act4CaptainGlimpseTimer += dt;
+          if (this.act4CaptainGlimpseTimer >= 2.2 && !capStair.walkingAway) {
+            capStair.cuppingLight = false;
+            capStair.walkingAway = true;
+            capStair.walkTarget = { x: -395, y: 175 };
+            capStair.walkSpeed = 95;
+          }
           if (this.act4CaptainGlimpseTimer >= 3.0) {
             // Strictly <=3s glimpse, zero dialogue!
-            capStair.cuppingLight = false;
             capStair.hidden = true;
           }
         }
@@ -1161,7 +1174,6 @@ export class GameController {
       const crossed = this.act4.phase === 'walking_through' && this.player.pos.y < -295;
       const fEvents = stepAct4Finale(this.act4, dt, crossed, false, this.config);
 
-      // Update top arena clock strictly during countdown phases
       if (
         this.act4.phase === 'stage1' ||
         this.act4.phase === 'stage2' ||
@@ -1175,7 +1187,6 @@ export class GameController {
         this.ui.setArenaClock(null);
       }
 
-      // D-018 Synchronized crack audio + distant original-scene echo fragment!
       for (const lit of fEvents.newlyLitCracks) {
         this.sound.playFinaleCrackWithEcho(lit.entry.scene_echo_tag, lit.index);
         this.trauma = Math.min(1, this.trauma + 0.14);
@@ -1219,48 +1230,50 @@ export class GameController {
   private renderCurrentFrame(dt: number): void {
     const occluders = this.getGazeOccluders();
 
-    // Cinematic 3D camera focus overrides (Act 2 TA glance / Act 3 opening sightline / Cold Room / Finale Door / Epilogue)
+    // Cinematic camera focus overrides (Act 2 TA glance / Act 3 sightline / Cold Room / Finale Door / Epilogue)
     let focusOverride: Vec2 | null = null;
     let targetYOverride: number | undefined;
     let zoomOverride: { y: number; z: number } | null = null;
+    let glanceWorldAngle: number | null = null;
 
-    if (this.level.actId === 'act2' && this.act2ApplauseTimer > 0.55) {
-      // Uncontrollable glance toward TA calmly looking at phone by the evening window (D-008)
+    if (this.level.actId === 'act2' && this.act2ApplauseTimer > 0.45) {
+      // Involuntary glance toward TA calmly looking at phone by the window (D-008)
       const ta = this.level.npcs.find((n) => n.kind === 'ta');
       if (ta) {
         focusOverride = {
-          x: this.player.pos.x * 0.22 + ta.pos.x * 0.78,
-          y: this.player.pos.y * 0.22 + ta.pos.y * 0.78,
+          x: this.player.pos.x * 0.25 + ta.pos.x * 0.75,
+          y: this.player.pos.y * 0.25 + ta.pos.y * 0.75,
         };
-        targetYOverride = 1.25;
-        zoomOverride = { y: 2.8, z: 5.8 };
+        targetYOverride = 0.95;
+        zoomOverride = { y: 5.8, z: 4.8 };
+        glanceWorldAngle = Math.atan2(ta.pos.y - this.player.pos.y, ta.pos.x - this.player.pos.x);
       }
-    } else if (this.level.actId === 'act3' && this.act3OpeningPanTimer > 0.35) {
-      // Opening transparent sightline to narrowing East Opportunity Door (D-012)
-      focusOverride = { x: 255, y: 0 };
-      targetYOverride = 1.15;
-      zoomOverride = { y: 3.6, z: 6.8 };
+    } else if (this.level.actId === 'act3' && this.act3OpeningPanTimer > 0.30) {
+      // Explicit opening sightline to narrowing East Opportunity Door (D-012)
+      focusOverride = { x: 355, y: 0 };
+      targetYOverride = 0.85;
+      zoomOverride = { y: 8.4, z: 5.4 };
     } else if (this.level.actId === 'act3_cold') {
-      // Elevated 3/4 view clearing the 2.25m south wall to frame BOTH the stark cold table AND Roommate outside the closing doorway slit!
-      focusOverride = { x: 0, y: 72 };
-      targetYOverride = 0.9;
-      zoomOverride = { y: 5.0, z: 6.4 };
+      // Framing BOTH the sterile cold table/red gaze AND Roommate outside the closing south frosted doors (D-017)
+      focusOverride = { x: 0, y: 74 };
+      targetYOverride = 0.85;
+      zoomOverride = { y: 5.2, z: 6.5 };
     } else if (this.level.actId === 'act4b') {
       if (this.act4.phase === 'revealing_cracks') {
-        // Monumental low-angle upward hero shot framing the full 3.85m aged-oak door + 9 kintsugi cracks + small protagonist below!
+        // Monumental upward framing of all 9 kintsugi fissures with protagonist silhouette at the lower threshold!
         focusOverride = { x: 0, y: -254 };
-        targetYOverride = 2.05;
-        zoomOverride = { y: -0.25, z: 6.4 };
+        targetYOverride = 1.92;
+        zoomOverride = { y: 0.45, z: 6.8 };
       } else if (this.act4.phase === 'opening_door') {
         focusOverride = { x: 0, y: -254 };
-        targetYOverride = 1.55;
-        zoomOverride = { y: 1.6, z: 6.2 };
+        targetYOverride = 1.50;
+        zoomOverride = { y: 2.2, z: 6.4 };
       } else if (this.act4.phase === 'epilogue_corridor') {
-        // Serene inside-corridor low-angle gaze down the twilight windows toward the 4.15m next door & lone red beam!
+        // Quiet single-shot corridor gaze toward the next larger dark door & lone sweeping crimson beam (D-013)
         const focusY = Math.min(-690, this.player.pos.y - 195);
         focusOverride = { x: this.player.pos.x * 0.35, y: focusY };
-        targetYOverride = 1.25;
-        zoomOverride = { y: 1.1, z: 6.8 };
+        targetYOverride = 1.95;
+        zoomOverride = { y: 1.45, z: 7.4 };
       }
     }
 
@@ -1276,14 +1289,15 @@ export class GameController {
       cameraFocusOverride: focusOverride,
       cameraTargetY: targetYOverride,
       cameraZoomOverride: zoomOverride,
+      glanceWorldAngle,
       trauma: this.trauma,
       fadeBlack: this.fadeBlack,
       time: this.elapsedTime,
       dt,
     });
 
-    // Project diegetic micro-bubbles (STRICTLY empty during Finale Reveal & Promptless Epilogue!)
-    const suppressBubbles =
+    // Strictly suppress all bubbles & whispers during Cold Room, Finale Reveal, Door Open, Walk Through & Epilogue!
+    const suppressUI =
       !this.started ||
       this.creditsShown ||
       this.level.actId === 'act3_cold' ||
@@ -1293,14 +1307,19 @@ export class GameController {
           this.act4.phase === 'walking_through' ||
           this.act4.phase === 'epilogue_corridor'));
 
-    if (suppressBubbles) {
+    if (suppressUI) {
       this.ui.clearBubbles();
     } else {
+      // 1. World-projected bubbles: ONLY natural human spoken anchors (never overlapping key-prompt boxes!)
       const bubbles: WorldBubbleView[] = [];
       for (const npc of this.level.npcs) {
         if (!npc.hidden && npc.bubbleText && (npc.bubbleTimer ?? 0) > 0) {
-          // Only show nearby ambient bubbles so screen stays whisper-clean
-          if (dist(this.player.pos, npc.pos) <= 440 || this.act1CallActive || this.act2StageActive || this.act2ApplauseTimer > 0) {
+          if (
+            dist(this.player.pos, npc.pos) <= 440 ||
+            this.act1CallActive ||
+            this.act2StageActive ||
+            this.act2ApplauseTimer > 0
+          ) {
             const proj = this.renderer.projectWorldToScreen(npc.pos, 1.98);
             bubbles.push({
               id: `npc_${npc.id}`,
@@ -1312,162 +1331,6 @@ export class GameController {
             });
           }
         }
-      }
-
-      const bKeys = this.input.getBindings();
-      const sKey = formatKeyCode(bKeys.stealth);
-      const lKey = formatKeyCode(bKeys.light);
-
-      // Contextual world-space action signifiers (factual keys & goals ONLY — zero numeric HUD, zero preaching!)
-      for (const node of this.level.nodes) {
-        if (!node.active || node.completed) continue;
-        const d = dist(this.player.pos, node.pos);
-
-        if (node.kind === 'tutorial_lamp' && d <= 440) {
-          const proj = this.renderer.projectWorldToScreen(node.pos, 1.95);
-          bubbles.push({
-            id: `node_${node.id}`,
-            text: d <= 115 ? `长按 ${lKey} / 空格 点亮` : `走到灯旁 · 长按 ${lKey} / 空格`,
-            screenX: proj.x,
-            screenY: proj.y,
-            tone: 'warm',
-            visible: proj.visible,
-          });
-        } else if (node.kind === 'act_exit_door' && d <= 520) {
-          const exitLabel =
-            this.level.actId === 'act1a'
-              ? '走进走廊 →'
-              : this.level.actId === 'act4a'
-                ? '进入赛场 →'
-                : '走向出口 →';
-          const proj = this.renderer.projectWorldToScreen(node.pos, 2.45);
-          bubbles.push({
-            id: `node_${node.id}`,
-            text: exitLabel,
-            screenX: proj.x,
-            screenY: proj.y,
-            tone: 'warm',
-            visible: proj.visible,
-          });
-        } else if ((node.kind === 'act1_opt' || node.kind === 'act2_opt') && d <= 195) {
-          const proj = this.renderer.projectWorldToScreen(node.pos, 1.08);
-          bubbles.push({
-            id: `node_${node.id}`,
-            text: `${node.label ?? '互动'} · 长按 ${lKey} / 空格`,
-            screenX: proj.x,
-            screenY: proj.y,
-            tone: 'warm',
-            visible: proj.visible,
-          });
-        } else if (node.kind === 'act4_ta_window' && !this.act4TaDeparted && d <= 185) {
-          const proj = this.renderer.projectWorldToScreen(node.pos, 1.25);
-          bubbles.push({
-            id: `node_${node.id}`,
-            text: `长按 ${lKey} / 空格 告别`,
-            screenX: proj.x,
-            screenY: proj.y,
-            tone: 'warm',
-            visible: proj.visible,
-          });
-        } else if (
-          node.kind === 'act4_final_door' &&
-          this.level.actId === 'act4b' &&
-          (this.act4.phase === 'stage1' ||
-            this.act4.phase === 'stage2' ||
-            this.act4.phase === 'final_window') &&
-          d <= 290
-        ) {
-          const proj = this.renderer.projectWorldToScreen(node.pos, 1.55);
-          bubbles.push({
-            id: `node_${node.id}`,
-            text: this.act4.phase === 'final_window' ? `长按 ${lKey} / 空格` : `到门前长按 ${lKey} / 空格 撞门`,
-            screenX: proj.x,
-            screenY: proj.y,
-            tone: 'warm',
-            visible: proj.visible,
-          });
-        }
-      }
-
-      // Request Box carry-vs-reject signifiers (makes Act 1B small box & Act 3 Roommate dilemma 100% clear!)
-      for (const box of this.level.boxes) {
-        if (box.state === 'waiting' && dist(this.player.pos, box.pos) <= 195) {
-          const proj = this.renderer.projectWorldToScreen(box.pos, 0.92);
-          bubbles.push({
-            id: `box_act_${box.id}`,
-            text: box.heavy
-              ? `按住 ${sKey} 帮搬（反方向） / 长按 ${lKey} 推开`
-              : `按住 ${sKey} 顺手帮递`,
-            screenX: proj.x,
-            screenY: proj.y,
-            tone: box.heavy ? 'warm' : 'cold',
-            visible: proj.visible,
-          });
-        } else if (box.state === 'carried') {
-          const proj = this.renderer.projectWorldToScreen(box.dropTarget, 2.05);
-          bubbles.push({
-            id: `box_drop_${box.id}`,
-            text: box.heavy ? `按住 ${sKey} 送到左侧楼下` : `按住 ${sKey} 送到蓝色光圈`,
-            screenX: proj.x,
-            screenY: proj.y,
-            tone: 'cold',
-            visible: proj.visible,
-          });
-        }
-      }
-
-      // Act 3 post-reject sprint signifier toward narrowing East Opportunity Door
-      if (
-        this.level.actId === 'act3' &&
-        this.act3.roommateState === 'rejected' &&
-        !this.act3.doorClosed &&
-        this.act3.outcome === 'pending'
-      ) {
-        const oppDoor = this.level.nodes.find((n) => n.kind === 'act3_opportunity_door');
-        if (oppDoor) {
-          const proj = this.renderer.projectWorldToScreen(oppDoor.pos, 2.2);
-          bubbles.push({
-            id: 'act3_sprint_hint',
-            text: '冲向正在合拢的门 →',
-            screenX: proj.x,
-            screenY: proj.y,
-            tone: 'warm',
-            visible: proj.visible,
-          });
-        }
-      }
-
-      // Forced spotlight & Stealth teach hints
-      if (this.act1CallActive) {
-        const proj = this.renderer.projectWorldToScreen(this.player.pos, 2.08);
-        bubbles.push({
-          id: 'act1_call_hint',
-          text: `隐身失灵 · 长按 ${lKey} / 空格 坚持答完`,
-          screenX: proj.x,
-          screenY: proj.y,
-          tone: 'warm',
-          visible: proj.visible,
-        });
-      } else if (this.act2StageActive) {
-        const proj = this.renderer.projectWorldToScreen(this.player.pos, 2.08);
-        bubbles.push({
-          id: 'act2_stage_hint',
-          text: `隐身失灵 · 长按 ${lKey} / 空格`,
-          screenX: proj.x,
-          screenY: proj.y,
-          tone: 'sting',
-          visible: proj.visible,
-        });
-      } else if (this.level.actId === 'act1b' && this.player.pos.y > 140 && !this.player.stealthed) {
-        const proj = this.renderer.projectWorldToScreen(this.player.pos, 2.04);
-        bubbles.push({
-          id: 'act1b_stealth_hint',
-          text: `按住 ${sKey} / 右键 隐身躲红光`,
-          screenX: proj.x,
-          screenY: proj.y,
-          tone: 'cold',
-          visible: proj.visible,
-        });
       }
 
       for (const tb of this.transientBubbles) {
@@ -1483,6 +1346,95 @@ export class GameController {
       }
 
       this.ui.updateBubbles(bubbles);
+
+      // 2. Single clean bottom-margin factual control whisper (zero numeric HUD, zero preaching!)
+      const bKeys = this.input.getBindings();
+      const sKey = formatKeyCode(bKeys.stealth);
+      const lKey = formatKeyCode(bKeys.light);
+      let whisper: string | null = null;
+
+      if (this.act1CallActive) {
+        whisper = `隐身失灵 · 长按 ${lKey} / 空格 坚持答完`;
+      } else if (this.act2StageActive) {
+        whisper = `隐身失灵 · 长按 ${lKey} / 空格`;
+      } else {
+        const carriedBox = this.level.boxes.find((b) => b.state === 'carried');
+        const waitingBox = this.level.boxes.find(
+          (b) => b.state === 'waiting' && dist(this.player.pos, b.pos) <= 175
+        );
+
+        if (carriedBox) {
+          whisper = carriedBox.heavy
+            ? `按住 ${sKey} 护送到左侧楼下光圈（松开即放下）`
+            : `按住 ${sKey} 送到左侧课桌光圈`;
+        } else if (waitingBox) {
+          whisper = waitingBox.heavy
+            ? `按住 ${sKey} 隐身帮搬（往左反方向） · 长按 ${lKey} / 空格 亮灯推开`
+            : `按住 ${sKey} 隐身顺手帮递 · 或直接离开`;
+        } else {
+          for (const node of this.level.nodes) {
+            if (!node.active || node.completed) continue;
+            const d = dist(this.player.pos, node.pos);
+            if (node.kind === 'tutorial_lamp' && d <= 440) {
+              whisper =
+                d <= 125
+                  ? `长按 ${lKey} / 空格 / 左键 点亮落地灯`
+                  : `走向前方落地灯 · 长按 ${lKey} / 空格 点亮`;
+              break;
+            }
+            if ((node.kind === 'act1_opt' || node.kind === 'act2_opt') && d <= 165) {
+              whisper = `${node.label ?? '互动'} · 长按 ${lKey} / 空格`;
+              break;
+            }
+            if (node.kind === 'act4_ta_window' && !this.act4TaDeparted && d <= 170) {
+              whisper = `长按 ${lKey} / 空格 亮灯告别 · 或静默擦肩`;
+              break;
+            }
+            if (
+              node.kind === 'act4_final_door' &&
+              this.level.actId === 'act4b' &&
+              (this.act4.phase === 'stage1' ||
+                this.act4.phase === 'stage2' ||
+                this.act4.phase === 'final_window') &&
+              d <= 260
+            ) {
+              whisper =
+                this.act4.phase === 'final_window'
+                  ? `长按 ${lKey} / 空格`
+                  : `到门前长按 ${lKey} / 空格 撞门`;
+              break;
+            }
+            if (node.kind === 'act_exit_door' && d <= 360) {
+              whisper =
+                this.level.actId === 'act1a'
+                  ? '走向敞开的门 → 走进走廊'
+                  : this.level.actId === 'act4a'
+                    ? '走向右侧敞开的门 → 进入赛场'
+                    : '走向敞开的门 →';
+              break;
+            }
+          }
+
+          if (
+            !whisper &&
+            this.level.actId === 'act3' &&
+            this.act3.roommateState === 'rejected' &&
+            !this.act3.doorClosed &&
+            this.act3.outcome === 'pending'
+          ) {
+            whisper = `冲向右侧正在合拢的门（按住 ${sKey} 躲开红光） →`;
+          } else if (
+            !whisper &&
+            this.level.actId === 'act1b' &&
+            this.player.pos.y > 130 &&
+            !this.player.stealthed
+          ) {
+            whisper = `按住 ${sKey} / 右键 隐身穿过红光与掩体`;
+          }
+        }
+      }
+
+      this.ui.setActionWhisper(whisper);
     }
 
     if (this.debugEnabled) {

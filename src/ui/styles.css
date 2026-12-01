@@ -73,7 +73,9 @@ body {
 }
 
 .title-screen.hidden {
+  display: none;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 
@@ -127,6 +129,7 @@ body {
   text-indent: 0.34em;
   padding: 13px 44px;
   cursor: pointer;
+  outline: none;
   transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
 }
 
@@ -188,7 +191,7 @@ body {
   font-family: var(--font-serif);
   font-size: 0.88rem;
   letter-spacing: 0.26em;
-  color: rgba(232, 228, 220, 0.72);
+  color: rgba(232, 228, 220, 0.76);
   opacity: 0;
   pointer-events: none;
 }
@@ -208,7 +211,7 @@ body {
   font-size: 1.44rem;
   letter-spacing: 0.2em;
   color: rgba(242, 238, 230, 0.94);
-  background: rgba(10, 12, 16, 0.78);
+  background: rgba(10, 12, 16, 0.82);
   border: 1px solid rgba(236, 232, 224, 0.24);
   backdrop-filter: blur(4px);
   padding: 5px 20px;
@@ -224,7 +227,7 @@ body {
   border-color: rgba(235, 118, 118, 0.45);
 }
 
-/* --- Diegetic World-Projected Micro-Bubbles (max 2-3 per act, <=12 chars) --- */
+/* --- Diegetic World-Projected Micro-Bubbles (human spoken anchors only!) --- */
 .bubble-layer {
   position: absolute;
   inset: 0;
@@ -235,30 +238,56 @@ body {
 .world-bubble {
   position: absolute;
   transform: translate(-50%, -100%);
-  padding: 6px 12px;
+  padding: 6px 13px;
   font-size: 0.82rem;
   letter-spacing: 0.08em;
-  color: rgba(236, 232, 224, 0.92);
-  background: rgba(14, 16, 21, 0.76);
-  border: 1px solid rgba(220, 224, 232, 0.16);
+  color: rgba(240, 238, 232, 0.94);
+  background: rgba(12, 14, 18, 0.84);
+  border: 1px solid rgba(220, 226, 236, 0.22);
   white-space: nowrap;
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(4px);
   transition: opacity 0.35s ease;
 }
 
 .world-bubble.warm {
-  border-color: rgba(242, 207, 133, 0.42);
+  border-color: rgba(242, 207, 133, 0.48);
   color: #fce9be;
 }
 
 .world-bubble.cold {
-  border-color: rgba(155, 175, 202, 0.36);
-  color: #c7d4e4;
+  border-color: rgba(168, 192, 220, 0.42);
+  color: #d0deee;
 }
 
 .world-bubble.sting {
-  border-color: rgba(217, 68, 76, 0.48);
-  color: #f4c6c8;
+  border-color: rgba(224, 62, 72, 0.54);
+  color: #f6c6c8;
+}
+
+/* --- Quiet Bottom-Margin Factual Action Whisper (zero numeric HUD, never crowds 3D characters) --- */
+.action-whisper {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 20px;
+  font-size: 0.82rem;
+  letter-spacing: 0.14em;
+  color: rgba(238, 234, 224, 0.90);
+  background: rgba(10, 12, 16, 0.78);
+  border-top: 1px solid rgba(236, 230, 216, 0.24);
+  border-bottom: 1px solid rgba(236, 230, 216, 0.16);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: none;
+}
+
+.action-whisper.visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.14s ease;
 }
 
 /* --- Calm Fullscreen Intertitle ("你没有得罪任何人。平安通过。" / "你推开了他，也没赶上门。") --- */

@@ -33,6 +33,10 @@ export class SoundEngine {
   private humOsc2: OscillatorNode | null = null;
   private humFilter: BiquadFilterNode | null = null;
   private humGain: GainNode | null = null;
+  private chargeOsc1: OscillatorNode | null = null;
+  private chargeOsc2: OscillatorNode | null = null;
+  private chargeFilter: BiquadFilterNode | null = null;
+  private chargeGain: GainNode | null = null;
   private epilogueBreezeSource: AudioBufferSourceNode | null = null;
   private epilogueBreezeGain: GainNode | null = null;
 
@@ -45,6 +49,7 @@ export class SoundEngine {
   private currentAmbient: AmbientKind = 'silence';
   private heartbeatTimer = 0;
   private stepTimer = 0;
+  private chargeFlutterPhase = 0;
   private config: GameConfig;
 
   constructor(config: GameConfig) {
@@ -180,6 +185,32 @@ export class SoundEngine {
     this.humOsc1.start();
     this.humOsc2.start();
 
+    // Continuous tactile Light Charge Resonance (rises G3 -> G4, trembles under gaze/stammer, sags under >=2 cones)
+    this.chargeOsc1 = ctx.createOscillator();
+    this.chargeOsc2 = ctx.createOscillator();
+    this.chargeOsc1.type = 'sine';
+    this.chargeOsc2.type = 'triangle';
+    this.chargeOsc1.frequency.value = 196.0;
+    this.chargeOsc2.frequency.value = 293.66;
+
+    this.chargeFilter = ctx.createBiquadFilter();
+    this.chargeFilter.type = 'lowpass';
+    this.chargeFilter.frequency.value = 950;
+    this.chargeFilter.Q.value = 1.6;
+
+    this.chargeGain = ctx.createGain();
+    this.chargeGain.gain.value = 0.0001;
+
+    this.chargeOsc1.connect(this.chargeFilter);
+    this.chargeOsc2.connect(this.chargeFilter);
+    this.chargeFilter.connect(this.chargeGain);
+    this.chargeGain.connect(this.worldLowpass);
+    if (this.roomConvolver) {
+      this.chargeGain.connect(this.roomConvolver);
+    }
+    this.chargeOsc1.start();
+    this.chargeOsc2.start();
+
     this.initialized = true;
     this.setAmbient(this.currentAmbient);
   }
@@ -264,6 +295,10 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     this.humGain.gain.cancelScheduledValues(now);
     this.humGain.gain.setTargetAtTime(0.0001, now, 0.03);
+    if (this.chargeGain) {
+      this.chargeGain.gain.cancelScheduledValues(now);
+      this.chargeGain.gain.setTargetAtTime(0.0001, now, 0.02);
+    }
     this.worldLowpass.frequency.setTargetAtTime(this.config.NORMAL_LOWPASS_HZ, now, 0.05);
   }
 
@@ -271,6 +306,7 @@ export class SoundEngine {
    * Per-frame continuous soundscape update:
    * - 0.08s smooth underwater lowpass filter when stealthed
    * - Red gaze oppressive low hum
+   * - Continuous Light Charge harmonic tension (clean / Act 1 stammer->surge / 1-gaze grit / >=2-gaze drain)
    * - Heartbeat escalation during charge under pressure
    * - Footstep cadence (100% silent while stealthed)
    */
@@ -281,6 +317,7 @@ export class SoundEngine {
     gazeIntensity: number;
     chargingLight: boolean;
     lightCharge: number;
+    act1CallMode?: boolean;
     moveSpeed: number;
     squeezingGap: boolean;
     inSilenceBeat: boolean;
@@ -312,6 +349,7 @@ export class SoundEngine {
 
     if (params.inSilenceBeat) {
       this.humGain.gain.setTargetAtTime(0.0001, now, 0.04);
+      if (this.chargeGain) this.chargeGain.gain.setTargetAtTime(0.0001, now, 0.03);
       return;
     }
 
@@ -327,7 +365,42 @@ export class SoundEngine {
       0.08
     );
 
-    // 3. Heartbeat while charging light or exposed to gaze
+    // 3. Continuous Light Charge tactile resonance
+    if (this.chargeOsc1 && this.chargeOsc2 && this.chargeFilter && this.chargeGain) {
+      if (params.chargingLight && params.lightCharge > 0.015) {
+        this.chargeFlutterPhase += params.dt * (params.gazeCount >= 2 ? 26 : params.gazeCount === 1 ? 15 : 12);
+        const stammerFirstHalf = Boolean(params.act1CallMode && params.lightCharge < 0.5);
+        const confidentSecondHalf = Boolean(params.act1CallMode && params.lightCharge >= 0.5);
+
+        const baseHz = 196.0 * Math.pow(2, params.lightCharge * 0.96); // G3 -> near G4
+        const vibrato =
+          params.gazeCount >= 2
+            ? Math.sin(this.chargeFlutterPhase) * 14.0
+            : params.gazeCount === 1 || stammerFirstHalf
+              ? Math.sin(this.chargeFlutterPhase) * 6.5
+              : Math.sin(this.chargeFlutterPhase * 0.45) * 1.2;
+
+        // Under >=2 red gazes, second oscillator clashes in a strained minor second; otherwise warm fifth!
+        const ratio2 = params.gazeCount >= 2 ? 1.06 : 1.498;
+        this.chargeOsc1.frequency.setTargetAtTime(Math.max(110, baseHz + vibrato), now, 0.04);
+        this.chargeOsc2.frequency.setTargetAtTime(Math.max(120, (baseHz + vibrato) * ratio2), now, 0.04);
+
+        const cutoff = confidentSecondHalf
+          ? 1650 + params.lightCharge * 900
+          : params.gazeCount >= 2
+            ? 520 + params.lightCharge * 420
+            : 780 + params.lightCharge * 950;
+        this.chargeFilter.frequency.setTargetAtTime(cutoff, now, 0.05);
+
+        const ampMod = stammerFirstHalf ? 0.65 + 0.35 * Math.sin(this.chargeFlutterPhase * 1.2) : 1.0;
+        const targetChargeAmp = (0.024 + params.lightCharge * 0.062) * ampMod;
+        this.chargeGain.gain.setTargetAtTime(targetChargeAmp, now, 0.04);
+      } else {
+        this.chargeGain.gain.setTargetAtTime(0.0001, now, 0.05);
+      }
+    }
+
+    // 4. Heartbeat while charging light or exposed to gaze
     if ((params.chargingLight && (params.gazeCount > 0 || params.lightCharge > 0.15)) || exposed) {
       const intensity = Math.max(
         params.lightCharge * (params.gazeCount > 0 ? 1.0 : 0.45),
@@ -343,7 +416,7 @@ export class SoundEngine {
       this.heartbeatTimer = Math.min(this.heartbeatTimer, 0.18);
     }
 
-    // 4. Footsteps (completely silent when stealthed!)
+    // 5. Footsteps (completely silent when stealthed!)
     if (!params.stealthed && params.moveSpeed > 28) {
       const cadence = params.squeezingGap ? 0.56 : Math.max(0.28, 0.48 - params.moveSpeed / 1400);
       this.stepTimer -= params.dt;
